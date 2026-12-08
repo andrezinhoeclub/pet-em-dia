@@ -1,7 +1,7 @@
 name: pet_em_dia
 description: "Pet em Dia - Seu pet em dia, sem papel, sem stress."
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.0.2+3
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
