@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/material.dart' show Color;
+import 'package:flutter/material.dart' show Color, ValueNotifier;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -18,6 +18,9 @@ import 'repositorio.dart';
 class Notificacoes {
   /// Fica true quando o Firebase (só para push) está configurado.
   static bool pushAtivo = false;
+
+  /// Aba que um aviso tocado quer abrir (4 = Parceiros).
+  static final abaPedida = ValueNotifier<int?>(null);
   static final _local = FlutterLocalNotificationsPlugin();
   static const _canal = AndroidNotificationDetails(
     'avisos_pet',
@@ -52,6 +55,12 @@ class Notificacoes {
 
     // Push que chega com o app aberto: mostra como aviso local.
     if (!pushAtivo) return;
+    // Tocou no aviso de promoção: abre a aba Parceiros.
+    void abrir(RemoteMessage? m) {
+      if (m?.data['tipo'] == 'promo') abaPedida.value = 4;
+    }
+    FirebaseMessaging.onMessageOpenedApp.listen(abrir);
+    FirebaseMessaging.instance.getInitialMessage().then(abrir);
     FirebaseMessaging.onMessage.listen((msg) {
       sincronizar();
       final n = msg.notification;

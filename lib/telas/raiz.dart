@@ -119,6 +119,30 @@ class _ShellState extends State<Shell> {
   int _aba = 0;
 
   @override
+  void initState() {
+    super.initState();
+    Notificacoes.abaPedida.addListener(_irParaAbaPedida);
+    final a = Notificacoes.abaPedida.value;
+    if (a != null) {
+      _aba = a;
+      Notificacoes.abaPedida.value = null;
+    }
+  }
+
+  void _irParaAbaPedida() {
+    final a = Notificacoes.abaPedida.value;
+    if (a == null) return;
+    Notificacoes.abaPedida.value = null;
+    if (mounted) setState(() => _aba = a);
+  }
+
+  @override
+  void dispose() {
+    Notificacoes.abaPedida.removeListener(_irParaAbaPedida);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: estado,

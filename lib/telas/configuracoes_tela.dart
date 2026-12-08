@@ -208,6 +208,24 @@ class _ConfiguracoesTelaState extends State<ConfiguracoesTela> {
               activeThumbColor: Cores.laranja,
               onChanged: _mudarDigital,
             )),
+          StreamBuilder<Map<String, dynamic>>(
+            stream: repo.usuario(),
+            builder: (context, snap) => _card(SwitchListTile(
+              secondary: const Text('🏷️', style: TextStyle(fontSize: 26)),
+              title: const Text('Promoções perto de mim',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              subtitle: const Text('Até 1 aviso por semana de parceiros a até 10 km'),
+              value: snap.data?['avisos_promo'] != false,
+              activeThumbColor: Cores.laranja,
+              onChanged: (v) async {
+                try {
+                  await repo.mudarAvisosPromo(v);
+                } catch (e) {
+                  if (context.mounted) avisar(context, motivoErro(e, 'mudar o aviso'), erro: true);
+                }
+              },
+            )),
+          ),
           _card(ListTile(
             leading: const Text('🔔', style: TextStyle(fontSize: 26)),
             title: const Text('Testar avisos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),

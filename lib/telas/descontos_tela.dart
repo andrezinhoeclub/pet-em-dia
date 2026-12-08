@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../logica/horario.dart';
 import '../servicos/repositorio.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
@@ -49,8 +50,43 @@ class _DescontosTelaState extends State<DescontosTela> {
         if (m[k] == null || c['usado'] == true) m[k] = c;
       }
       if (mounted) setState(() => _meus = m);
+      if (m.values.any((c) => c['usado'] == true) && !repo.jaPediuAvaliacao) _pedirAvaliacao();
     });
     _localizar();
+  }
+
+  /// Depois do primeiro cupom usado: pede uma nota na Play Store (uma vez só).
+  Future<void> _pedirAvaliacao() async {
+    await repo.marcarPediuAvaliacao();
+    if (!mounted) return;
+    final avaliar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('🎉 Cupom usado!', textAlign: TextAlign.center),
+        content: Column(mainAxisSize: MainAxisSize.min, children: const [
+          Text('Está gostando do Pet em Dia?',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          SizedBox(height: 8),
+          Text('★★★★★', style: TextStyle(fontSize: 30, color: Color(0xFFFFC107), letterSpacing: 4)),
+          SizedBox(height: 6),
+          Text('Sua nota ajuda outros tutores a encontrar o app.',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 15)),
+        ]),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Agora não')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Avaliar na Play Store')),
+        ],
+      ),
+    );
+    if (avaliar == true) {
+      final abriu = await launchUrl(Uri.parse('market://details?id=br.com.petemdia.pet_em_dia'),
+          mode: LaunchMode.externalApplication).catchError((_) => false);
+      if (!abriu) {
+        await launchUrl(Uri.parse('https://play.google.com/store/apps/details?id=br.com.petemdia.pet_em_dia'),
+            mode: LaunchMode.externalApplication);
+      }
+    }
   }
 
   Future<void> _localizar() async {
@@ -62,6 +98,7 @@ class _DescontosTelaState extends State<DescontosTela> {
           locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium));
       if (mounted) {
         setState(() => _eu = LatLng(pos.latitude, pos.longitude));
+        repo.salvarLocal(pos.latitude, pos.longitude);
         try {
           _mapa.move(_eu!, 12);
         } catch (_) {}
@@ -161,7 +198,12 @@ class _DescontosTelaState extends State<DescontosTela> {
           } else if (widget.filtro == null && _raioKm != null && _eu != null) {
             parceiros = parceiros.where((p) => (_km(p) ?? 0) <= _raioKm!).toList();
           }
-          parceiros.sort((a, b) => (_km(a) ?? 999).compareTo(_km(b) ?? 999));
+          parceiros.sort((a, b) {
+            final fa = situacaoLoja(a).aberto == false ? 1 : 0;
+            final fb = situacaoLoja(b).aberto == false ? 1 : 0;
+            if (fa != fb) return fa.compareTo(fb);
+            return (_km(a) ?? 999).compareTo(_km(b) ?? 999);
+          });
 
           return ListView(padding: const EdgeInsets.all(16), children: [
             if (widget.filtro == null) ...[
@@ -278,14 +320,35 @@ class _DescontosTelaState extends State<DescontosTela> {
       ..sort((a, b) => (_usado(p, a) ? 1 : 0).compareTo(_usado(p, b) ? 1 : 0));
     final zap = (p['whatsapp'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
     final temLocal = p['lat'] != null && p['lng'] != null;
+    final sit = situacaoLoja(p);
+    final fechado = sit.aberto == false;
+    final emergencia = (p['emergencia'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
     final etiquetas = [
-      if (p['atende_24h'] == true) '🕒 24h',
+      if (p['atende_24h'] == true && sit.aberto == null) '🕒 24h',
       if (p['domiciliar'] == true) '🏠 Atende em casa',
     ];
     return Card(
       clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.zero,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Opacity(
+          opacity: fechado ? 0.45 : 1,
+          child: _conteudoLocal(p, sit, km, vet, ofertas, zap, temLocal, etiquetas),
+        ),
+        if (emergencia.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+            child: _botao('🚨 Emergência 24h · Ligar', const Color(0xFFD32F2F), Cores.branco, null, () {
+              launchUrl(Uri.parse('tel:+$emergencia'));
+            }),
+          ),
+      ]),
+    );
+  }
+
+  Widget _conteudoLocal(Map<String, dynamic> p, SituacaoLoja sit, double? km, bool vet,
+      List<Map> ofertas, String zap, bool temLocal, List<String> etiquetas) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           color: Cores.verde,
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -308,6 +371,21 @@ class _DescontosTelaState extends State<DescontosTela> {
                 padding: const EdgeInsets.only(top: 2),
                 child: Text('${p['descricao']}',
                     style: const TextStyle(fontSize: 15, color: Color(0xDDFFFFFF))),
+              ),
+            if (sit.texto.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                      color: sit.aberto == true ? const Color(0xFFE8F5E9) : const Color(0xFFFFEBEE),
+                      borderRadius: BorderRadius.circular(8)),
+                  child: Text(sit.texto,
+                      style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: sit.aberto == true ? const Color(0xFF2E7D32) : const Color(0xFFC62828))),
+                ),
               ),
             if (etiquetas.isNotEmpty)
               Padding(
@@ -367,8 +445,7 @@ class _DescontosTelaState extends State<DescontosTela> {
               ),
           ]),
         ),
-      ]),
-    );
+      ]);
   }
 
   Widget _botao(String texto, Color fundo, Color cor, Color? borda, VoidCallback aoApertar) =>

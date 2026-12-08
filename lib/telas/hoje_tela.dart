@@ -45,6 +45,11 @@ class HojeTela extends StatelessWidget {
             return ListView(padding: const EdgeInsets.all(16), children: [
               _cabecalho(),
               const SizedBox(height: 14),
+              GuiaPrimeiroUso(
+                temCuidado: (sv.data ?? []).isNotEmpty || (sl.data ?? []).isNotEmpty,
+                temFamilia: pet.familia.length > 1,
+                irPara: irPara,
+              ),
               for (final i in itens.take(3)) ...[
                 CardStatus(i.nivel, i.texto, aoTocar: () => irPara(i.aba)),
                 const SizedBox(height: 10),
@@ -148,6 +153,75 @@ class HojeTela extends StatelessWidget {
             BotaoGrande('Fechar', cor: Cores.verde, aoApertar: () => Navigator.pop(ctx)),
           ]),
         ),
+      ),
+    );
+  }
+}
+
+/// Primeiro uso guiado: pet → primeiro cuidado → família. Some quando
+/// termina ou quando a pessoa toca em "Fazer depois".
+class GuiaPrimeiroUso extends StatefulWidget {
+  final bool temCuidado;
+  final bool temFamilia;
+  final void Function(int aba) irPara;
+  const GuiaPrimeiroUso(
+      {super.key, required this.temCuidado, required this.temFamilia, required this.irPara});
+  @override
+  State<GuiaPrimeiroUso> createState() => _GuiaPrimeiroUsoState();
+}
+
+class _GuiaPrimeiroUsoState extends State<GuiaPrimeiroUso> {
+  late bool _fechado = repo.guiaFechado;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_fechado || (widget.temCuidado && widget.temFamilia)) return const SizedBox.shrink();
+    final passo2 = !widget.temCuidado;
+    Widget item(bool feito, String texto) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Text(feito ? '✅' : '⬜', style: const TextStyle(fontSize: 18)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(texto,
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: feito ? FontWeight.w500 : FontWeight.w800,
+                      color: feito ? Colors.black45 : Colors.black87,
+                      decoration: feito ? TextDecoration.lineThrough : null)),
+            ),
+          ]),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+        decoration: BoxDecoration(
+          color: Cores.branco,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color(0xFFFFD9B3), width: 2),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('🐾 Vamos deixar tudo pronto',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Cores.verde)),
+          const SizedBox(height: 4),
+          const Text('Em 1 minuto o Pet em Dia já avisa você das vacinas e cuidados.',
+              style: TextStyle(fontSize: 15, color: Colors.black54)),
+          const SizedBox(height: 10),
+          item(true, '1. Cadastrar o pet'),
+          item(widget.temCuidado, '2. Primeira vacina ou lembrete'),
+          item(widget.temFamilia, '3. Chamar a família'),
+          const SizedBox(height: 10),
+          BotaoGrande(passo2 ? 'Cadastrar primeira vacina' : 'Chamar a família',
+              aoApertar: () => widget.irPara(passo2 ? 2 : 1)),
+          TextButton(
+            onPressed: () {
+              repo.fecharGuia();
+              setState(() => _fechado = true);
+            },
+            child: const Text('Fazer depois', style: TextStyle(fontSize: 16, color: Colors.black54)),
+          ),
+        ]),
       ),
     );
   }

@@ -254,6 +254,7 @@ function modalParceiro(id){
     <div class="mini">Clique no mapa (ou arraste o alfinete) para acertar o local exato.</div>
     <input type="hidden" id="pLat" value="${p.lat ?? ""}"><input type="hidden" id="pLng" value="${p.lng ?? ""}">
     <label>WhatsApp (com 55 + DDD, só números)</label><input id="pZap" value="${esc(p.whatsapp)}" placeholder="5541900000000">
+    <label>🚨 Emergência 24h (com 55 + DDD, opcional)</label><input id="pEmerg" value="${esc(p.emergencia)}" placeholder="554133330000">
     <div class="lin" style="margin-top:10px">
       <label><input type="checkbox" id="p24" style="width:auto" ${p.atende_24h ? "checked" : ""}> Atende 24h</label>
       <label><input type="checkbox" id="pDom" style="width:auto" ${p.domiciliar ? "checked" : ""}> Atende em casa</label>
@@ -316,7 +317,7 @@ async function salvarParceiro(id){
     tipo: $("#pTipo").value, nome: $("#pNome").value.trim(), descricao: $("#pDesc").value,
     endereco: $("#pEnd").value, cidade: $("#pCidade").value.trim(),
     lat: num($("#pLat").value), lng: num($("#pLng").value),
-    whatsapp: $("#pZap").value.replace(/\D/g, ""), atende_24h: $("#p24").checked,
+    whatsapp: $("#pZap").value.replace(/\D/g, ""), emergencia: $("#pEmerg").value.replace(/\D/g, "") || null, atende_24h: $("#p24").checked,
     domiciliar: $("#pDom").checked, ativo: $("#pAtivo").checked, ofertas_todas: ofertas,
   };
   if (!dados.nome) return avisar("Escreva o nome.");

@@ -49,6 +49,10 @@ button.mini{width:auto;padding:7px 12px;font-size:14px;margin:0}
 .chk input{width:22px;height:22px}
 #aviso{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1b1b1b;color:#fff;padding:12px 18px;border-radius:12px;display:none;z-index:9;max-width:90%;text-align:center}
 .oculto{display:none!important}
+.dia{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:15px}
+.dia b{width:38px}.dia input[type=time]{width:auto;padding:6px;font-size:15px;border-radius:8px}
+.dia .fech{color:#999;flex:1}.dia .sw{margin-left:auto}
+.link{color:#B55400;font-weight:800;font-size:14px;cursor:pointer;margin-top:8px;display:inline-block}
 </style>
 </head>
 <body>
@@ -269,19 +273,51 @@ function telaLoja(){
     <label>Endereço (rua, número, bairro, cidade)</label><input id="lEnd" value="${esc(l.endereco)}">
     <label>Cidade</label><input id="lCidade" value="${esc(l.cidade)}">
     <label>WhatsApp</label><input id="lZap" inputmode="tel" value="${esc(l.whatsapp)}">
-    <label>Horário</label><input id="lHor" value="${esc(l.horario)}" placeholder="Seg a sáb, 8h às 19h">
+    <label>Horário de funcionamento</label>
+    <div id="grade"></div>
+    <span class="link" onclick="copiarSegunda()">↻ Copiar segunda para todos os dias</span>
+    <label>🚨 Telefone de emergência 24h (opcional)</label>
+    <input id="lEmerg" inputmode="tel" value="${esc(l.emergencia)}" placeholder="(41) 3333-0000">
+    <div class="cinza" style="margin-top:4px">Aparece como botão vermelho "Emergência 24h · Ligar", mesmo com a loja fechada.</div>
     <label class="chk"><input type="checkbox" id="lDom" ${l.domiciliar ? "checked" : ""}> 🚗 Atende em casa</label>
     <label class="chk"><input type="checkbox" id="l24" ${l.atende_24h ? "checked" : ""}> 🕐 Atende 24h</label>
     <button onclick="salvarLoja()">Salvar</button></div>
     <div class="card"><h3>Quem pode entrar aqui</h3>
       ${(l.equipe || []).map((e) => `<div class="of"><div>${esc(e)}</div></div>`).join("")}
       <p class="cinza" style="margin-bottom:0">Para colocar ou tirar alguém da equipe, fale com o Pet em Dia no WhatsApp.</p></div>`;
+  grade = JSON.parse(JSON.stringify(l.horarios || { 0: null, 1: ["08:00", "18:00"], 2: ["08:00", "18:00"], 3: ["08:00", "18:00"], 4: ["08:00", "18:00"], 5: ["08:00", "18:00"], 6: ["08:00", "13:00"] }));
+  desenharGrade();
+}
+// ---- grade de horário (0 = domingo) ----
+let grade = {};
+const nomesDia = { 1: "Seg", 2: "Ter", 3: "Qua", 4: "Qui", 5: "Sex", 6: "Sáb", 0: "Dom" };
+function desenharGrade(){
+  $("#grade").innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => {
+    const f = grade[d];
+    return `<div class="dia"><b>${nomesDia[d]}</b>
+      ${f ? `<input type="time" value="${f[0]}" onchange="grade[${d}][0]=this.value"> às <input type="time" value="${f[1]}" onchange="grade[${d}][1]=this.value">`
+          : `<span class="fech">Fechado</span>`}
+      <div class="sw ${f ? "" : "off"}" onclick="alternarDia(${d})"></div></div>`;
+  }).join("");
+}
+function alternarDia(d){ grade[d] = grade[d] ? null : (grade[1] ? [...grade[1]] : ["08:00", "18:00"]); desenharGrade(); }
+function copiarSegunda(){
+  if (!grade[1]) return avisar("Ligue a segunda-feira primeiro.");
+  [2, 3, 4, 5, 6, 0].forEach((d) => { if (grade[d]) grade[d] = [...grade[1]]; });
+  desenharGrade(); avisar("Horário de segunda copiado para os dias abertos.");
+}
+function resumoHorario(){
+  const h = (f) => f.replace(":00", "h").replace(":", "h");
+  return [1, 2, 3, 4, 5, 6, 0].filter((d) => grade[d]).map((d) => `${nomesDia[d]} ${h(grade[d][0])}-${h(grade[d][1])}`).join(", ");
 }
 async function salvarLoja(){
   let zap = $("#lZap").value.replace(/\D/g, "");
   if (zap && !zap.startsWith("55")) zap = "55" + zap;
+  let emerg = $("#lEmerg").value.replace(/\D/g, "");
+  if (emerg && !emerg.startsWith("55")) emerg = "55" + emerg;
+  for (const d in grade) if (grade[d] && (!grade[d][0] || !grade[d][1])) return avisar("Preencha o horário de " + nomesDia[d] + ".");
   const dados = { nome: $("#lNome").value, descricao: $("#lDesc").value, endereco: $("#lEnd").value,
-    cidade: $("#lCidade").value, whatsapp: zap, horario: $("#lHor").value,
+    cidade: $("#lCidade").value, whatsapp: zap, horario: resumoHorario(), horarios: grade, emergencia: emerg,
     domiciliar: $("#lDom").checked, atende_24h: $("#l24").checked };
   // Se mudou o endereço, acha o novo ponto no mapa.
   if (dados.endereco.trim() && dados.endereco !== loja.endereco) {

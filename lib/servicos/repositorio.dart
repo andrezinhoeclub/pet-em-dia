@@ -486,6 +486,30 @@ class Repositorio {
   Stream<List<Map<String, dynamic>>> parceiros() =>
       _observar('parceiros').map((l) => l.where((p) => p['ativo'] == true).toList());
 
+  /// Guarda o bairro aproximado (2 casas decimais ≈ 1 km) para o aviso de
+  /// promoção perto de você. No máximo 1 vez por dia.
+  Future<void> salvarLocal(double lat, double lng) async {
+    final hoje = DateTime.now().toIso8601String().substring(0, 10);
+    final chave = '$hoje ${lat.toStringAsFixed(2)} ${lng.toStringAsFixed(2)}';
+    if (_prefs.getString('local_salvo') == chave) return;
+    try {
+      await _sb.rpc('salvar_local', params: {'p_lat': lat, 'p_lng': lng});
+      await _prefs.setString('local_salvo', chave);
+    } catch (_) {}
+  }
+
+  /// Liga/desliga o aviso "Promoção nova perto de você".
+  Future<void> mudarAvisosPromo(bool ligado) => _gravar(
+      'perfis', 'update', <String, dynamic>{'avisos_promo': ligado}, onde: {'id': uid}, soOnline: true);
+
+  /// Pedido de avaliação na Play Store: só uma vez.
+  bool get jaPediuAvaliacao => _prefs.getBool('pediu_avaliacao') ?? false;
+  Future<void> marcarPediuAvaliacao() => _prefs.setBool('pediu_avaliacao', true);
+
+  /// Guia do primeiro uso fechado pela pessoa.
+  bool get guiaFechado => _prefs.getBool('guia_fechado') ?? false;
+  Future<void> fecharGuia() => _prefs.setBool('guia_fechado', true);
+
   /// Meus cupons (para saber o que já peguei e o que já usei).
   Stream<List<Map<String, dynamic>>> meusCupons() =>
       _observar('cupons', campo: 'user_id', valor: uid, chave: const ['codigo']);
