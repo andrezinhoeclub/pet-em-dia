@@ -136,7 +136,14 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
       ),
     );
     final kg = double.tryParse(c.text.replaceAll(',', '.'));
-    if (ok == true && kg != null && kg > 0) await repo.atualizarPeso(pet.id, kg);
+    if (ok != true || kg == null || kg <= 0) return;
+    try {
+      await repo.atualizarPeso(pet.id, kg);
+    } on LimitePlano catch (e) {
+      if (mounted) avisar(context, e.mensagem, erro: true);
+    } catch (_) {
+      if (mounted) avisar(context, 'Não deu para salvar. Confira a internet.', erro: true);
+    }
   }
 
   /// Tocar numa vacina: marcar como aplicada (ou informar a última dose).

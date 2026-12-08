@@ -9,7 +9,9 @@ import 'config.dart';
 import 'firebase_options.dart';
 import 'servicos/notificacoes.dart';
 import 'servicos/repositorio.dart';
+import 'servicos/seguranca.dart';
 import 'tema.dart';
+import 'telas/bloqueio.dart';
 import 'telas/login_tela.dart';
 import 'telas/raiz.dart';
 
@@ -21,6 +23,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseChavePublica);
   await repo.iniciar();
+  await Seguranca.iniciar();
 
   // Firebase só para o push. Se ainda não estiver configurado, segue sem ele.
   try {
@@ -65,7 +68,8 @@ class PetEmDiaApp extends StatelessWidget {
         stream: Supabase.instance.client.auth.onAuthStateChange,
         builder: (context, _) {
           final logado = Supabase.instance.client.auth.currentUser != null;
-          return logado ? const Raiz() : const LoginTela();
+          if (logado) Seguranca.lembrarEmail(Supabase.instance.client.auth.currentUser?.email);
+          return logado ? const Bloqueio(child: Raiz()) : const LoginTela();
         },
       ),
     );

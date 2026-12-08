@@ -29,6 +29,7 @@ class Pet {
   final bool castrado;
   final String? fotoUrl;
   final String? qrId;
+  final String status; // 'ativo' | 'faleceu' | 'doado'
 
   Pet({
     required this.id,
@@ -43,9 +44,11 @@ class Pet {
     required this.castrado,
     this.fotoUrl,
     this.qrId,
+    this.status = 'ativo',
   });
 
   bool get ehCachorro => especie == Especie.cachorro;
+  bool get ativo => status == 'ativo';
   List<String> get membros => familia.map((f) => f.uid).toList();
 
   /// Idade escrita do jeito que as pessoas falam: "3 anos", "5 meses", "20 dias".
@@ -89,6 +92,7 @@ class Pet {
       castrado: m['castrado'] ?? false,
       fotoUrl: m['foto_url'],
       qrId: m['qr_id'],
+      status: m['status'] ?? 'ativo',
     );
   }
 }

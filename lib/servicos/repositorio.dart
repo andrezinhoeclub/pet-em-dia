@@ -266,6 +266,40 @@ class Repositorio {
     return id;
   }
 
+  /// Plus: edita os dados do pet.
+  Future<void> atualizarPet(String petId, Map<String, dynamic> dados) =>
+      _gravar('pets', 'update', {...dados, 'atualizado_em': DateTime.now().toUtc().toIso8601String()},
+          onde: {'id': petId}, soOnline: true);
+
+  /// Grátis e Plus: troca a foto (precisa de internet).
+  Future<void> trocarFoto(String petId, File foto) async {
+    final caminho = '$petId/foto-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await _sb.storage.from('pets').upload(caminho, foto,
+        fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'));
+    final url = _sb.storage.from('pets').getPublicUrl(caminho);
+    await _gravar('pets', 'update', {'foto_url': url}, onde: {'id': petId}, soOnline: true);
+  }
+
+  /// Plus: guarda o pet (faleceu / doado). O histórico fica, os avisos param.
+  Future<void> guardarPet(String petId, String status) => _gravar(
+      'pets', 'update', {'status': status, 'status_em': DateTime.now().toUtc().toIso8601String()},
+      onde: {'id': petId}, soOnline: true);
+
+  /// Plus: volta o pet para a lista ativa.
+  Future<void> reativarPet(String petId) =>
+      _gravar('pets', 'update', {'status': 'ativo', 'status_em': null}, onde: {'id': petId}, soOnline: true);
+
+  /// Plus: apaga o pet e TODO o histórico (vacinas, lembretes, recados).
+  Future<void> excluirPet(String petId) async {
+    final r = await _sb.from('pets').delete().eq('id', petId).select('id');
+    if ((r as List).isEmpty) {
+      throw LimitePlano('Só o dono do pet, com o plano Plus, pode excluir.');
+    }
+    for (final t in ['pets', 'vacinas', 'lembretes']) {
+      _aplicarLocal(t, 'delete', {}, t == 'pets' ? {'id': petId} : {'pet_id': petId});
+    }
+  }
+
   Future<void> atualizarPeso(String petId, double kg) =>
       _gravar('pets', 'update', {'peso_kg': kg}, onde: {'id': petId});
 

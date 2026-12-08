@@ -112,6 +112,7 @@ class Notificacoes {
     await _local.cancelAll();
 
     for (final (pet, vacinas, lembretes) in dados) {
+      if (!pet.ativo) continue; // pet guardado: sem avisos
       for (final v in vacinas) {
         if (v.dataAplicada != null || v.dataPrevista == null) continue;
         await _agendarEvento(

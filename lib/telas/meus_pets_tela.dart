@@ -7,14 +7,18 @@ import '../servicos/estado_app.dart';
 import '../servicos/repositorio.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import '../servicos/seguranca.dart';
 import 'adicionar_pet_tela.dart';
+import 'editar_pet_tela.dart';
 import 'plus_tela.dart';
 
 /// TELA 2 — Meus Pets.
 class MeusPetsTela extends StatelessWidget {
   final List<Pet> pets;
+  final List<Pet> guardados; // faleceram ou foram doados
   final VoidCallback aoEscolher;
-  const MeusPetsTela({super.key, required this.pets, required this.aoEscolher});
+  const MeusPetsTela(
+      {super.key, required this.pets, this.guardados = const [], required this.aoEscolher});
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +32,7 @@ class MeusPetsTela extends StatelessWidget {
             IconButton(
               tooltip: 'Sair',
               icon: const Icon(Icons.logout),
-              onPressed: () => AuthServico().sair(),
+              onPressed: () => _sair(context),
             ),
           ]),
           body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -52,6 +56,13 @@ class MeusPetsTela extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
+            BotaoGrande('Editar ${ativo.nome}',
+                icone: Icons.edit,
+                cor: Cores.verde,
+                contorno: true,
+                aoApertar: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => EditarPetTela(pet: ativo)))),
+            const SizedBox(height: 12),
             BotaoGrande('+ Adicionar Pet', aoApertar: () {
               if (!estado.plus && pets.length >= Limites.petsGratis) {
                 Navigator.push(
@@ -67,6 +78,27 @@ class MeusPetsTela extends StatelessWidget {
             BotaoGrande('Recebi um código da família',
                 cor: Cores.verde, contorno: true, aoApertar: () => _entrarComCodigo(context)),
             const SizedBox(height: 14),
+            if (guardados.isNotEmpty) ...[
+              const Padding(
+                padding: EdgeInsets.only(top: 6, bottom: 8),
+                child: Text('🌈 Pets que partiram',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+              ),
+              for (final p in guardados)
+                Card(
+                  child: ListTile(
+                    leading: Opacity(opacity: 0.7, child: FotoPet(p, tamanho: 48)),
+                    title: Text(p.nome, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    subtitle: Text(p.status == 'faleceu' ? 'Faleceu · histórico guardado' : 'Doado · histórico guardado'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(context,
+                        MaterialPageRoute(builder: (_) => EditarPetTela(pet: p))),
+                  ),
+                ),
+              const SizedBox(height: 14),
+            ],
+            const _CardDigital(),
+            const SizedBox(height: 14),
             if (!estado.plus)
               BotaoGrande('Conhecer o Pet em Dia Plus',
                   icone: Icons.star_rounded,
@@ -77,6 +109,26 @@ class MeusPetsTela extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// Sair da conta: avisa que é melhor só bloquear com a digital.
+  Future<void> _sair(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sair da conta?'),
+        content: const Text(
+            'Não precisa sair para proteger o app: ligue "Entrar com a digital" '
+            'aqui em Pets. Se sair, na volta é só tocar em "Entrar com Google" '
+            'que a mesma conta já aparece escolhida.',
+            style: TextStyle(fontSize: 17)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Ficar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sair')),
+        ],
+      ),
+    );
+    if (ok == true) await AuthServico().sair();
   }
 
   Future<void> _entrarComCodigo(BuildContext context) async {
@@ -202,5 +254,51 @@ class _Familia extends StatelessWidget {
         'Vem cuidar do ${pet.nome} comigo no app Pet em Dia! 🐾\n'
         'Baixe o app, entre com seu celular, vá em "Pets" → '
         '"Recebi um código da família" e digite: $codigo');
+  }
+}
+
+
+/// Liga/desliga "Entrar com a digital".
+class _CardDigital extends StatefulWidget {
+  const _CardDigital();
+  @override
+  State<_CardDigital> createState() => _CardDigitalState();
+}
+
+class _CardDigitalState extends State<_CardDigital> {
+  bool? _disponivel;
+  bool _ligada = Seguranca.digitalLigada;
+
+  @override
+  void initState() {
+    super.initState();
+    Seguranca.disponivel().then((v) {
+      if (mounted) setState(() => _disponivel = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_disponivel != true) return const SizedBox.shrink();
+    return Card(
+      child: SwitchListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        secondary: const Icon(Icons.fingerprint, size: 36, color: Cores.verde),
+        title: const Text('Entrar com a digital',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        subtitle: const Text('Pede a digital (ou o rosto) ao abrir o app'),
+        value: _ligada,
+        activeThumbColor: Cores.laranja,
+        onChanged: (v) async {
+          // Confirma a digital antes de ligar, para ter certeza que funciona.
+          if (v && !await Seguranca.confirmar('Confirme sua digital para ligar')) return;
+          await Seguranca.ligarDigital(v);
+          setState(() => _ligada = v);
+          if (context.mounted) {
+            avisar(context, v ? 'Digital ligada! 🔒' : 'Digital desligada.');
+          }
+        },
+      ),
+    );
   }
 }

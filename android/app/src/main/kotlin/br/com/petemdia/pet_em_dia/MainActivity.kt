@@ -1,5 +1,5 @@
 package br.com.petemdia.pet_em_dia
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterFragmentActivity()  // exigido pela digital (local_auth)

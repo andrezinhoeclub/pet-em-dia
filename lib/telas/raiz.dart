@@ -29,7 +29,9 @@ class _RaizState extends State<Raiz> {
   void initState() {
     super.initState();
     _subUsuario = repo.usuario().listen((u) {
-      estado.atualizarUsuario(plus: u['plano'] == 'plus', nome: u['nome'] ?? '');
+      final ate = DateTime.tryParse('${u['plano_ate'] ?? ''}');
+      final plus = u['plano'] == 'plus' && (ate == null || ate.isAfter(DateTime.now()));
+      estado.atualizarUsuario(plus: plus, nome: u['nome'] ?? '');
     });
     Notificacoes.temPermissao().then((ok) {
       if (!mounted) return;
@@ -55,7 +57,8 @@ class _RaizState extends State<Raiz> {
     return StreamBuilder<List<Pet>>(
       stream: repo.meusPets(),
       builder: (context, snap) {
-        final pets = snap.data ?? [];
+        final todos = snap.data ?? [];
+        final pets = todos.where((p) => p.ativo).toList();
         if (!snap.hasData) {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
@@ -75,7 +78,7 @@ class _RaizState extends State<Raiz> {
             },
           );
         }
-        return Shell(pets: pets);
+        return Shell(pets: pets, todos: todos);
       },
     );
   }
@@ -83,8 +86,9 @@ class _RaizState extends State<Raiz> {
 
 /// Barra de baixo com as 5 abas.
 class Shell extends StatefulWidget {
-  final List<Pet> pets;
-  const Shell({super.key, required this.pets});
+  final List<Pet> pets; // só os ativos
+  final List<Pet> todos; // inclui os que partiram / foram doados
+  const Shell({super.key, required this.pets, required this.todos});
   @override
   State<Shell> createState() => _ShellState();
 }
@@ -101,7 +105,7 @@ class _ShellState extends State<Shell> {
             orElse: () => widget.pets.first);
         final telas = [
           HojeTela(pet: pet, irPara: (i) => setState(() => _aba = i)),
-          MeusPetsTela(pets: widget.pets, aoEscolher: () => setState(() => _aba = 0)),
+          MeusPetsTela(pets: widget.pets, guardados: widget.todos.where((p) => !p.ativo).toList(), aoEscolher: () => setState(() => _aba = 0)),
           CarteirinhaTela(pet: pet),
           LembretesTela(pet: pet),
           const DescontosTela(),
@@ -117,7 +121,7 @@ class _ShellState extends State<Shell> {
               NavigationDestination(icon: Icon(Icons.pets, size: 28), label: 'Pets'),
               NavigationDestination(icon: Icon(Icons.vaccines, size: 28), label: 'Carteirinha'),
               NavigationDestination(icon: Icon(Icons.alarm, size: 28), label: 'Lembretes'),
-              NavigationDestination(icon: Icon(Icons.local_offer, size: 28), label: 'Descontos'),
+              NavigationDestination(icon: Icon(Icons.local_offer, size: 28), label: 'Parceiros'),
             ],
           ),
         );

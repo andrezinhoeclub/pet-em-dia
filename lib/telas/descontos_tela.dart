@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../servicos/repositorio.dart';
 import '../tema.dart';
@@ -25,6 +26,7 @@ class _DescontosTelaState extends State<DescontosTela> {
   static const _pinhais = LatLng(-25.4447, -49.1925);
   LatLng? _eu;
   String? _pegando;
+  String _tipo = 'petshop'; // 'petshop' | 'veterinario'
 
   @override
   void initState() {
@@ -96,11 +98,13 @@ class _DescontosTelaState extends State<DescontosTela> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.filtro == null ? 'Descontos' : 'Ofertas de ${widget.filtro}')),
+      appBar: AppBar(title: Text(widget.filtro == null ? 'Parceiros' : 'Ofertas de ${widget.filtro}')),
       body: StreamBuilder<List<Map<String, dynamic>>>(
         stream: repo.parceiros(),
         builder: (context, snap) {
-          var parceiros = snap.data ?? [];
+          var parceiros = (snap.data ?? [])
+              .where((p) => (p['tipo'] ?? 'petshop') == (widget.filtro != null ? 'petshop' : _tipo))
+              .toList();
           if (widget.filtro != null) {
             parceiros = parceiros.where((p) => (p['ofertas'] as List? ?? []).any((o) =>
                 '${o['categoria']} ${o['titulo']}'.toLowerCase().contains(widget.filtro!))).toList();
@@ -108,6 +112,14 @@ class _DescontosTelaState extends State<DescontosTela> {
           parceiros.sort((a, b) => (_km(a) ?? 999).compareTo(_km(b) ?? 999));
 
           return ListView(padding: const EdgeInsets.all(16), children: [
+            if (widget.filtro == null) ...[
+              Row(children: [
+                _abaTipo('petshop', '🏪 Petshops'),
+                const SizedBox(width: 10),
+                _abaTipo('veterinario', '🩺 Veterinários'),
+              ]),
+              const SizedBox(height: 12),
+            ],
             ClipRRect(
               borderRadius: BorderRadius.circular(22),
               child: SizedBox(
@@ -140,17 +152,44 @@ class _DescontosTelaState extends State<DescontosTela> {
             ),
             const SizedBox(height: 14),
             if (snap.hasData && parceiros.isEmpty)
-              const Vazio('🏷️', 'Ainda não temos parceiros por aqui.\nEm breve!'),
-            for (final p in parceiros)
-              for (final o in (p['ofertas'] as List? ?? []).cast<Map>()) ...[
-                _cardOferta(p, o),
-                const SizedBox(height: 12),
-              ],
+              Vazio(_tipo == 'veterinario' ? '🩺' : '🏷️',
+                  'Ainda não temos ${_tipo == 'veterinario' ? 'veterinários' : 'petshops'} parceiros por aqui.\nEm breve!'),
+            for (final p in parceiros) ...[
+              if ((p['ofertas'] as List? ?? []).isEmpty)
+                _cardOferta(p, const {})
+              else
+                for (final o in (p['ofertas'] as List).cast<Map>()) ...[
+                  _cardOferta(p, o),
+                  const SizedBox(height: 12),
+                ],
+              if ((p['ofertas'] as List? ?? []).isEmpty) const SizedBox(height: 12),
+            ],
           ]);
         },
       ),
     );
   }
+
+  Widget _abaTipo(String tipo, String texto) => Expanded(
+        child: GestureDetector(
+          onTap: () => setState(() => _tipo = tipo),
+          child: Container(
+            height: 54,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _tipo == tipo ? const Color(0xFFFFF3E6) : Cores.branco,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                  color: _tipo == tipo ? Cores.laranja : const Color(0xFFDDDDDD), width: 2),
+            ),
+            child: Text(texto,
+                style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: _tipo == tipo ? const Color(0xFFB55400) : Colors.black87)),
+          ),
+        ),
+      );
 
   Widget _cardOferta(Map<String, dynamic> p, Map o) {
     final km = _km(p);
@@ -164,14 +203,19 @@ class _DescontosTelaState extends State<DescontosTela> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-              child: Text('${o['titulo']}',
+              child: Text('${o['titulo'] ?? p['nome']}',
                   style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
             ),
             if (km != null)
               Text('${km.toStringAsFixed(1).replaceAll('.', ',')} km',
                   style: const TextStyle(fontSize: 15, color: Colors.black54)),
           ]),
-          Text('${p['nome']}', style: const TextStyle(fontSize: 15, color: Colors.black54)),
+          Text([
+            if (o['titulo'] != null) '${p['nome']}',
+            if ((p['descricao'] ?? '').toString().isNotEmpty) '${p['descricao']}',
+            if (p['atende_24h'] == true) '24h',
+            if (p['domiciliar'] == true) 'Atende em casa',
+          ].join(' · '), style: const TextStyle(fontSize: 15, color: Colors.black54)),
           const SizedBox(height: 6),
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
             if (de != null)
@@ -181,7 +225,7 @@ class _DescontosTelaState extends State<DescontosTela> {
             if (por != null)
               Text(reais(por),
                   style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Cores.verdeOk)),
-            Container(
+            if (o['descontoPct'] != null) Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                   color: const Color(0xFFFFF3E6), borderRadius: BorderRadius.circular(10)),
@@ -191,10 +235,29 @@ class _DescontosTelaState extends State<DescontosTela> {
             ),
           ]),
           const SizedBox(height: 12),
-          BotaoGrande('Pegar Cupom',
-              altura: 58,
-              carregando: _pegando == chave,
-              aoApertar: () => _pegarCupom(p['id'], o)),
+          Row(children: [
+            if (o['id'] != null)
+              Expanded(
+                child: BotaoGrande('Pegar Cupom',
+                    altura: 56,
+                    carregando: _pegando == chave,
+                    aoApertar: () => _pegarCupom(p['id'], o)),
+              ),
+            if (o['id'] != null && (p['whatsapp'] ?? '').toString().isNotEmpty)
+              const SizedBox(width: 10),
+            if ((p['whatsapp'] ?? '').toString().isNotEmpty)
+              Expanded(
+                child: BotaoGrande('WhatsApp',
+                    icone: Icons.chat,
+                    altura: 56,
+                    cor: Cores.verde,
+                    contorno: true,
+                    aoApertar: () => launchUrl(
+                        Uri.parse('https://wa.me/${p['whatsapp'].toString().replaceAll(RegExp(r'\D'), '')}'
+                            '?text=${Uri.encodeComponent('Oi! Vim pelo app Pet em Dia 🐾')}'),
+                        mode: LaunchMode.externalApplication)),
+              ),
+          ]),
         ]),
       ),
     );
