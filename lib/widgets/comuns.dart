@@ -137,53 +137,18 @@ class FotoPet extends StatelessWidget {
           style: TextStyle(fontSize: tamanho * 0.55)));
 }
 
-/// Logo: pata dentro de um check.
+/// Logo do Pet em Dia (calendário com pata e check).
 class LogoPetEmDia extends StatelessWidget {
   final double tamanho;
-  final bool fundoClaro;
+  final bool fundoClaro; // mantido por compatibilidade
   const LogoPetEmDia({super.key, this.tamanho = 40, this.fundoClaro = true});
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-        size: Size.square(tamanho),
-        painter: _LogoPainter(fundoClaro),
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(tamanho * 0.23),
+        child: Image.asset('assets/marca/logo_arredondado_512.png',
+            width: tamanho, height: tamanho, filterQuality: FilterQuality.medium),
       );
-}
-
-class _LogoPainter extends CustomPainter {
-  final bool fundoClaro;
-  _LogoPainter(this.fundoClaro);
-
-  @override
-  void paint(Canvas c, Size s) {
-    final u = s.width / 64;
-    c.drawCircle(Offset(32 * u, 32 * u), 30 * u,
-        Paint()..color = fundoClaro ? Cores.branco : Cores.verde);
-    final pata = Paint()..color = fundoClaro ? Cores.verde : Cores.branco;
-    for (final o in [const Offset(22, 22), const Offset(32, 17), const Offset(42, 22)]) {
-      c.drawOval(
-          Rect.fromCenter(center: o * u, width: 10 * u, height: 12 * u), pata);
-    }
-    c.drawRRect(
-        RRect.fromRectAndRadius(
-            Rect.fromLTWH(20 * u, 27 * u, 24 * u, 17 * u), Radius.circular(9 * u)),
-        pata);
-    final check = Paint()
-      ..color = Cores.laranja
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6 * u
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    c.drawPath(
-        Path()
-          ..moveTo(38 * u, 46 * u)
-          ..lineTo(44 * u, 52 * u)
-          ..lineTo(56 * u, 38 * u),
-        check);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Mensagem rápida no rodapé.
