@@ -200,27 +200,41 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
     if (x == null) return;
     setState(() => _lendo = true);
     List<Vacina> achadas = [];
+    String? erroLeitura;
     try {
       achadas = await OcrCarteirinha.ler(File(x.path));
-    } catch (_) {}
+    } catch (e) {
+      erroLeitura = e.toString();
+    }
     if (!mounted) return;
     setState(() => _lendo = false);
-    if (achadas.isEmpty) {
+    final soltas = erroLeitura == null ? OcrCarteirinha.datasSoltas : <DateTime>[];
+    if (erroLeitura != null) {
       return avisar(context,
-          'Não consegui ler. Tente com mais luz, a carteirinha reta e sem reflexo.',
+          'O leitor do celular falhou: ${erroLeitura.length > 80 ? erroLeitura.substring(0, 80) : erroLeitura}',
           erro: true);
     }
+    if (achadas.isEmpty && soltas.isEmpty) {
+      return avisar(context,
+          'Não achei datas na imagem. Tente com mais luz e a carteirinha reta, '
+          'ou toque na vacina da lista para informar a data na mão.',
+          erro: true);
+    }
+    const opcoes = ['Ignorar', 'V10', 'V8', 'V4', 'V3', 'Antirrábica', 'Gripe Canina',
+        'Giárdia', 'Leishmaniose', 'FeLV'];
     final marcadas = List<bool>.filled(achadas.length, true);
+    final nomesSoltas = List<String>.filled(soltas.length, 'Ignorar');
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          title: const Text('Achei estas vacinas'),
+          title: Text(achadas.isNotEmpty ? 'Achei estas vacinas' : 'Achei estas datas'),
           content: SizedBox(
             width: double.maxFinite,
             child: ListView(shrinkWrap: true, children: [
-              const Text('Confira e desmarque o que estiver errado:',
-                  style: TextStyle(fontSize: 15)),
+              if (achadas.isNotEmpty)
+                const Text('Confira e desmarque o que estiver errado:',
+                    style: TextStyle(fontSize: 15)),
               for (var i = 0; i < achadas.length; i++)
                 CheckboxListTile(
                   value: marcadas[i],
@@ -228,6 +242,26 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
                   title: Text(achadas[i].nome, style: const TextStyle(fontSize: 18)),
                   subtitle: Text(_fmt.format(achadas[i].dataAplicada!)),
                 ),
+              if (soltas.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                const Text('Achei estas datas mas não o nome da vacina. Qual vacina é cada uma?',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                for (var i = 0; i < soltas.length; i++)
+                  Row(children: [
+                    SizedBox(
+                        width: 100,
+                        child: Text(_fmt.format(soltas[i]),
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                    Expanded(
+                      child: DropdownButton<String>(
+                        isExpanded: true,
+                        value: nomesSoltas[i],
+                        items: [for (final o in opcoes) DropdownMenuItem(value: o, child: Text(o))],
+                        onChanged: (v) => setD(() => nomesSoltas[i] = v ?? 'Ignorar'),
+                      ),
+                    ),
+                  ]),
+              ],
             ]),
           ),
           actions: [
@@ -238,7 +272,14 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
       ),
     );
     if (confirmar != true) return;
-    final escolhidas = [for (var i = 0; i < achadas.length; i++) if (marcadas[i]) achadas[i]];
+    final escolhidas = [
+      for (var i = 0; i < achadas.length; i++) if (marcadas[i]) achadas[i],
+      for (var i = 0; i < soltas.length; i++)
+        if (nomesSoltas[i] != 'Ignorar')
+          Vacina(id: '', nome: nomesSoltas[i], dose: 'Dose registrada',
+              dataAplicada: soltas[i], origem: 'ocr'),
+    ];
+    if (escolhidas.isEmpty) return;
     await repo.importarVacinas(pet.id, escolhidas);
 
     // Se havia "informe a última dose", usa a data mais recente lida.

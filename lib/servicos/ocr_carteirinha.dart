@@ -10,18 +10,25 @@ class OcrCarteirinha {
   static final _datas = RegExp(r'(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{2,4})');
 
   // Palavra encontrada na carteirinha → nome que fica no app.
+  // Inclui os nomes comerciais que vêm no adesivo da vacina.
   static final _vacinas = <RegExp, String>{
-    RegExp(r'\bV\s?10\b|d[eé]ctupla', caseSensitive: false): 'V10',
+    RegExp(r'\bV\s?10\b|d[eé]ctupla|vanguard|recombitek|duramune|nobivac\s*dhp|canigen|dhpp',
+        caseSensitive: false): 'V10',
     RegExp(r'\bV\s?8\b|[oó]ctupla', caseSensitive: false): 'V8',
     RegExp(r'\bV\s?5\b|qu[ií]ntupla', caseSensitive: false): 'V5',
-    RegExp(r'\bV\s?4\b|qu[aá]drupla', caseSensitive: false): 'V4',
+    RegExp(r'\bV\s?4\b|qu[aá]drupla|felocell|purevax|fel-?o-?vax', caseSensitive: false): 'V4',
     RegExp(r'\bV\s?3\b|tr[ií]plice', caseSensitive: false): 'V3',
-    RegExp(r'raiva|r[aá]bica|antirr', caseSensitive: false): 'Antirrábica',
-    RegExp(r'gripe|tosse|bordetel|kc\b', caseSensitive: false): 'Gripe Canina',
+    RegExp(r'raiva|r[aá]bica|antirr|rabisin|defensor|rai-?vac|rabvac|imrab',
+        caseSensitive: false): 'Antirrábica',
+    RegExp(r'gripe|tosse|bordetel|bronchi|pneumodog|kc\b', caseSensitive: false): 'Gripe Canina',
     RegExp(r'gi[aá]rd', caseSensitive: false): 'Giárdia',
     RegExp(r'leish', caseSensitive: false): 'Leishmaniose',
-    RegExp(r'felv|leucemia', caseSensitive: false): 'FeLV',
+    RegExp(r'felv|leucemia|leucogen', caseSensitive: false): 'FeLV',
   };
+
+  /// Resultado da leitura: vacinas reconhecidas + datas soltas
+  /// (datas que apareceram sem o nome da vacina perto).
+  static List<DateTime> datasSoltas = [];
 
   static Future<List<Vacina>> ler(File foto) async {
     final leitor = TextRecognizer(script: TextRecognitionScript.latin);
@@ -31,7 +38,15 @@ class OcrCarteirinha {
         for (final b in resultado.blocks)
           for (final l in b.lines) l.text,
       ];
-      return _interpretar(linhas);
+      final achadas = _interpretar(linhas);
+      final usadas = achadas.map((v) => v.dataAplicada).toSet();
+      datasSoltas = {
+        for (final l in linhas)
+          for (final m in _datas.allMatches(l))
+            if (_paraData(m) case final d?) d
+      }.where((d) => !usadas.contains(d)).toList()
+        ..sort();
+      return achadas;
     } finally {
       await leitor.close();
     }
@@ -68,6 +83,10 @@ class OcrCarteirinha {
   static DateTime? _primeiraData(String s) {
     final m = _datas.firstMatch(s);
     if (m == null) return null;
+    return _paraData(m);
+  }
+
+  static DateTime? _paraData(RegExpMatch m) {
     final d = int.tryParse(m.group(1)!);
     final mes = int.tryParse(m.group(2)!);
     var a = int.tryParse(m.group(3)!);
