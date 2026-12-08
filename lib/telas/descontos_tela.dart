@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -32,10 +34,21 @@ class _DescontosTelaState extends State<DescontosTela> {
   String _cidade = '';
   final _mapa = MapController();
   final _vistos = <String>{}; // parceiros já contados como visita nesta tela
+  Map<String, Map<String, dynamic>> _meus = {}; // 'parceiro-oferta' -> cupom
+  StreamSubscription? _subCupons;
 
   @override
   void initState() {
     super.initState();
+    _subCupons = repo.meusCupons().listen((l) {
+      final m = <String, Map<String, dynamic>>{};
+      for (final c in l) {
+        final k = '${c['parceiro_id']}-${c['oferta_id']}';
+        // Se tem um usado e um aberto, vale o usado.
+        if (m[k] == null || c['usado'] == true) m[k] = c;
+      }
+      if (mounted) setState(() => _meus = m);
+    });
     _localizar();
   }
 
@@ -98,11 +111,20 @@ class _DescontosTelaState extends State<DescontosTela> {
           ],
         ),
       );
-    } catch (_) {
-      if (mounted) avisar(context, 'Não deu para gerar o cupom. Verifique a internet.', erro: true);
+    } catch (e) {
+      final msg = e.toString().contains('já usou') ? 'Você já usou esta promoção. 😉'
+          : e.toString().contains('encerrada') ? 'Esta promoção acabou.'
+          : 'Não deu para gerar o cupom. Verifique a internet.';
+      if (mounted) avisar(context, msg, erro: true);
     } finally {
       if (mounted) setState(() => _pegando = null);
     }
+  }
+
+  @override
+  void dispose() {
+    _subCupons?.cancel();
+    super.dispose();
   }
 
   @override
@@ -251,7 +273,8 @@ class _DescontosTelaState extends State<DescontosTela> {
     final km = _km(p);
     final vet = (p['tipo'] ?? 'petshop') == 'veterinario';
     if (p['id'] != null && _vistos.add(p['id'].toString())) repo.registrarEvento(p['id'].toString(), 'visita');
-    final ofertas = (p['ofertas'] as List? ?? []).cast<Map>();
+    final ofertas = (p['ofertas'] as List? ?? []).cast<Map>().toList()
+      ..sort((a, b) => (_usado(p, a) ? 1 : 0).compareTo(_usado(p, b) ? 1 : 0));
     final zap = (p['whatsapp'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
     final temLocal = p['lat'] != null && p['lng'] != null;
     final etiquetas = [
@@ -369,7 +392,16 @@ class _DescontosTelaState extends State<DescontosTela> {
         ),
       );
 
+  bool _usado(Map p, Map o) => _meus['${p['id']}-${o['id']}']?['usado'] == true;
+
   Widget _linhaOferta(Map<String, dynamic> p, Map o) {
+    final usado = _usado(p, o);
+    final jaPeguei = _meus['${p['id']}-${o['id']}'] != null;
+    final linha = _linhaOfertaConteudo(p, o, usado, jaPeguei);
+    return usado ? Opacity(opacity: 0.45, child: linha) : linha;
+  }
+
+  Widget _linhaOfertaConteudo(Map<String, dynamic> p, Map o, bool usado, bool jaPeguei) {
     final de = o['precoDe'] as num?;
     final por = o['precoPor'] as num?;
     String reais(num v) => 'R\$ ${v.toStringAsFixed(v % 1 == 0 ? 0 : 2).replaceAll('.', ',')}';
@@ -401,9 +433,24 @@ class _DescontosTelaState extends State<DescontosTela> {
                           fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFB55400))),
                 ),
             ]),
+            if (o['validade'] != null && !usado)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text('Válido até ${_dataBr('${o['validade']}')} · 1 por cliente',
+                    style: const TextStyle(fontSize: 13, color: Colors.black54)),
+              ),
           ]),
         ),
-        if (o['id'] != null) ...[
+        if (usado) ...[
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+                color: const Color(0xFFEDEDED), borderRadius: BorderRadius.circular(12)),
+            child: const Text('✔ Já usado',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.black54)),
+          ),
+        ] else if (o['id'] != null) ...[
           const SizedBox(width: 8),
           SizedBox(
             height: 46,
@@ -418,13 +465,18 @@ class _DescontosTelaState extends State<DescontosTela> {
                   ? const SizedBox(
                       width: 20, height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2, color: Cores.branco))
-                  : const Text('Pegar cupom',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  : Text(jaPeguei ? 'Ver cupom' : 'Pegar cupom',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
             ),
           ),
         ],
       ]),
     );
+  }
+
+  static String _dataBr(String iso) {
+    final p = iso.split('-');
+    return p.length == 3 ? '${p[2]}/${p[1]}' : iso;
   }
 
   static String _semAcento(String t) {

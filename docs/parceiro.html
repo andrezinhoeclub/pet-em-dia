@@ -165,6 +165,8 @@ async function conferir(){
   const preco = c.precoPor ? `De ${reais(c.precoDe)} por <b>${reais(c.precoPor)}</b>` : (c.descontoPct ? `<b>${c.descontoPct}% de desconto</b>` : "");
   if (c.usado) return r.innerHTML = `<div class="res ruim"><h3>⚠️ Cupom já usado</h3>
     <p><b>${esc(c.titulo)}</b><br>Usado em ${dataHora(c.usado_em) || "—"}</p></div>`;
+  if (c.vale === false) return r.innerHTML = `<div class="res ruim"><h3>⏰ Promoção encerrada</h3>
+    <p><b>${esc(c.titulo)}</b><br>${c.validade ? "Venceu em " + c.validade.split("-").reverse().join("/") : "Esta promoção foi desligada."}</p></div>`;
   r.innerHTML = `<div class="res ok"><h3>✅ Cupom válido</h3>
     <div><b>${esc(c.titulo)}</b><br>${preco}<br><span class="cinza">Cliente: ${esc(c.cliente)} · pegou ${dataHora(c.criado_em)}</span></div>
     <button class="v" onclick="usar('${esc(c.codigo)}')">Confirmar uso</button></div>`;
@@ -194,7 +196,7 @@ function promocoes(){
         <div class="sw ${o.ativo === false ? "off" : ""}" title="Ligar / desligar" onclick="ligar(${i})"></div></div></div>`).join("")
         || `<p class="cinza">Nenhuma promoção ainda. Crie a primeira! Os clientes pegam o cupom no app e mostram no balcão.</p>`}
       ${of.length < 10 ? `<button onclick="editarOferta(-1)">+ Nova promoção</button>` : ""}
-      <p class="cinza" style="margin-bottom:0">As promoções ligadas aparecem no app na hora. As desligadas ou vencidas somem sozinhas.</p></div>
+      <p class="cinza" style="margin-bottom:0">As promoções ligadas aparecem no app na hora. As desligadas ou vencidas somem sozinhas. Cada cliente usa cada promoção uma vez só.</p></div>
     <div id="editor"></div>`;
 }
 function editarOferta(i){
