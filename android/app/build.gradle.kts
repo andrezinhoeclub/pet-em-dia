@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "br.com.petemdia.pet_em_dia"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
