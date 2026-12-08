@@ -69,6 +69,14 @@ class Repositorio {
     });
   }
 
+  /// Busca de novo no servidor (ex.: ao abrir a tela de Parceiros),
+  /// caso o aviso em tempo real tenha se perdido.
+  void recarregar(String tabela) {
+    for (final e in _canais.entries.where((e) => e.value.tabela == tabela && e.value.iniciado)) {
+      _conectar(e.key, e.value);
+    }
+  }
+
   void _conectar(String id, _Canal canal) {
     canal.sub?.cancel();
     final base = _sb.from(canal.tabela).stream(primaryKey: canal.chave);

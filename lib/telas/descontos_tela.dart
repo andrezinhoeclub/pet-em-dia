@@ -40,6 +40,7 @@ class _DescontosTelaState extends State<DescontosTela> {
   @override
   void initState() {
     super.initState();
+    repo.recarregar('parceiros');
     _subCupons = repo.meusCupons().listen((l) {
       final m = <String, Map<String, dynamic>>{};
       for (final c in l) {
