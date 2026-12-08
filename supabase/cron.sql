@@ -11,7 +11,7 @@ select cron.schedule(
   'pet-cascata',
   '*/5 * * * *',
   $$ select net.http_post(
-       url := 'https://SEU-PROJETO.supabase.co/functions/v1/cascata',
+       url := 'https://zhntqdaffqjxxsugbxpy.supabase.co/functions/v1/cascata',
        headers := '{"Content-Type":"application/json"}'::jsonb,
        body := '{}'::jsonb
      ); $$

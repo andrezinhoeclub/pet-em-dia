@@ -5,7 +5,7 @@
 /// Supabase → Project Settings → API.
 /// Use a chave PÚBLICA ("anon" / "publishable"). Ela é feita para ficar
 /// dentro do app. NUNCA coloque aqui a "service_role" / "secret".
-const supabaseUrl = 'https://SEU-PROJETO.supabase.co';
+const supabaseUrl = 'https://zhntqdaffqjxxsugbxpy.supabase.co';
 const supabaseChavePublica = 'SUA-CHAVE-PUBLICA';
 
 /// Página que abre quando alguém escaneia o QR da plaquinha
