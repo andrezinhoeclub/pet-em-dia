@@ -1,140 +1,82 @@
 # Pet em Dia 🐾 — Seu pet em dia, sem papel, sem stress.
 
-App em Flutter + Firebase. Este pacote tem **todo o código** do app, do backend e da página do QR.
+App em **Flutter + Supabase**. Login com **Google**. Sem cartão de crédito.
+O Firebase entra **só** para entregar notificações push (plano grátis Spark, sem cartão).
 
-## O que tem em cada pasta
+## Onde fica cada coisa
 
 | Pasta / arquivo | O que é |
 |---|---|
 | `lib/` | O app (telas, regras de vacina, avisos, PDF, OCR) |
-| `lib/config.dart` | **Único arquivo que você precisa editar** (ID do projeto, WhatsApp, preços) |
+| `lib/config.dart` | **Endereço e chave pública do Supabase**, WhatsApp, preços |
 | `lib/logica/calendario_vacinas.dart` | Regras das vacinas (WSAVA 2024) |
-| `lib/logica/racas.dart` | Raças pequenas e de focinho curto |
-| `lib/logica/doses.dart` | Vermífugo e antipulgas pelo peso |
-| `functions/` | Backend: cascata da família, cupom, WhatsApp, QR |
-| `public/achei.html` | Página que abre quando alguém escaneia a plaquinha |
-| `firestore.rules` / `storage.rules` | Segurança do banco e das fotos |
-| `android_ajustes/` | O que colar nos arquivos do Android |
-| `exemplo_parceiro.json` | Modelo de petshop parceiro |
+| `supabase/schema.sql` | Cria o banco inteiro (tabelas, segurança, funções) |
+| `supabase/cron.sql` | Agenda a cascata da família (a cada 5 min) |
+| `supabase/functions/` | Funções do servidor: `cascata` e `avisar-tutor` |
+| `docs/achei.html` | Página que abre quando alguém escaneia a plaquinha (GitHub Pages) |
+| `.devcontainer/` | Monta o computador na nuvem (Codespaces) com Flutter pronto |
+
+Tudo roda pelo **GitHub Codespaces** (no navegador). Não precisa instalar nada no Mac.
 
 ---
 
-## Passo a passo para rodar (primeira vez)
+## Passo a passo (uma vez só)
 
-**Instalar as ferramentas (só uma vez no computador)**
+### A. Supabase (banco, login e fotos)
+1. Em https://supabase.com crie um projeto **pet-em-dia** (região São Paulo). Plano Free, sem cartão.
+2. **SQL Editor → New query** → cole o conteúdo de `supabase/schema.sql` → **Run**.
+3. **Project Settings → API**: copie a **Project URL** e a chave **anon / publishable** (é pública, pode ficar no app).
+   Cole as duas em `lib/config.dart` e em `docs/achei.html`.
+   ⚠️ A chave **service_role / secret** NUNCA vai no código.
 
-1. Instale o **Flutter**: https://docs.flutter.dev/get-started/install (escolha Windows → Android).
-2. Instale o **Android Studio** (ele vem com o emulador de celular).
-3. Instale o **Node.js 22 ou mais novo**: https://nodejs.org
-4. Abra o terminal e rode:
-   ```
-   npm install -g firebase-tools
-   dart pub global activate flutterfire_cli
-   ```
+### B. Login com Google
+4. Em https://console.cloud.google.com → **APIs e serviços → Credenciais → Criar credenciais → ID do cliente OAuth → Aplicativo da Web**.
+   Em *URIs de redirecionamento autorizados* cole: `https://SEU-PROJETO.supabase.co/auth/v1/callback`
+5. No Supabase: **Authentication → Sign In / Providers → Google** → ligue e cole o *Client ID* e o *Client Secret* (você mesmo cola; não mande para ninguém).
+6. No Supabase: **Authentication → URL Configuration → Redirect URLs** → adicione `br.com.petemdia://login-callback`
 
-**Criar o projeto**
+### C. Funções do servidor (no terminal do Codespace)
+7. `npx supabase login` (abre o navegador para você entrar)
+8. `npx supabase functions deploy --project-ref SEU-PROJETO`
+9. Volte ao **SQL Editor**, cole `supabase/cron.sql` (trocando SEU-PROJETO) → **Run**.
 
-5. No terminal, dentro da pasta onde quer guardar:
-   ```
-   flutter create --org br.com.petemdia --project-name pet_em_dia pet_em_dia
-   ```
-6. Copie **por cima** da pasta criada tudo que veio neste pacote:
-   `lib/`, `functions/`, `public/`, `pubspec.yaml`, `firebase.json`, `firestore.rules`, `firestore.indexes.json`, `storage.rules`.
+### D. Push entre celulares da família (opcional, grátis)
+10. Em https://console.firebase.google.com crie um projeto (fica no plano **Spark**, sem cartão — **não** mude para Blaze).
+11. No terminal do Codespace: `npx firebase-tools login --no-localhost` e depois `flutterfire configure` (escolha só Android).
+12. Firebase → ⚙️ **Configurações → Contas de serviço → Gerar nova chave privada**. Abra o arquivo baixado, copie o conteúdo
+    e cole em Supabase → **Edge Functions → Secrets** com o nome `FCM_SERVICE_ACCOUNT`. Você mesmo cola.
 
-**Criar o Firebase**
+### E. Página do QR
+13. No GitHub: **Settings → Pages → Branch: main / pasta /docs → Save**.
+    A página fica em `https://andrezinhoeclub.github.io/pet-em-dia/achei`.
 
-7. Entre em https://console.firebase.google.com → **Adicionar projeto** → nome `pet-em-dia`.
-8. Mude o projeto para o plano **Blaze** (pago por uso; o uso pequeno sai grátis). É obrigatório para Cloud Functions.
-9. No console, ative:
-   - **Authentication → Método de login → Telefone**
-   - **Firestore Database → Criar** (local: `southamerica-east1` São Paulo)
-   - **Storage → Começar** (mesmo local)
-10. No terminal, dentro da pasta do projeto:
-    ```
-    firebase login
-    flutterfire configure
-    ```
-    Escolha o projeto `pet-em-dia` e marque Android e iOS. Isso cria o arquivo `lib/firebase_options.dart` sozinho.
+### F. Gerar o app para testar no celular Android
+14. No terminal do Codespace: `flutter build apk --debug`
+15. Na lista de arquivos à esquerda: `build/app/outputs/flutter-apk/app-debug.apk` → botão direito → **Download**.
+16. Mande o arquivo para o celular Android (WhatsApp para você mesmo ou cabo) e instale.
 
-**Ajustar o Android**
+### G. Liberar o Plus para testar
+17. Supabase → **Table Editor → perfis** → no seu usuário mude `plano` para `plus`.
 
-11. Abra `android_ajustes/AndroidManifest_COLAR.xml` e cole as partes em `android/app/src/main/AndroidManifest.xml` (onde está indicado).
-12. Abra `android_ajustes/build_gradle_TROCAR.txt` e faça as 3 mudanças em `android/app/build.gradle`.
-13. No console do Firebase → ⚙️ Configurações do projeto → seu app Android → **Adicionar impressão digital** (SHA-1). Para pegar o SHA-1:
-    ```
-    cd android
-    ./gradlew signingReport
-    ```
-    (Sem isso o login por SMS não funciona.)
-    Dica: apague o arquivo `test/widget_test.dart` que o Flutter cria — ele é de exemplo e não serve aqui.
-
-**Configurar e publicar o backend**
-
-14. Abra `lib/config.dart` e troque `SEU-PROJETO` pelo ID do seu projeto (ex: `pet-em-dia-1a2b3`) e o WhatsApp comercial.
-15. Abra `public/achei.html` e troque o número `5541999999999` pelo mesmo WhatsApp.
-16. No terminal:
-    ```
-    firebase use --add
-    cd functions
-    npm install
-    cd ..
-    firebase deploy --only firestore,storage,hosting,functions:entrarNaFamilia,functions:pegarCupom,functions:cascataRemedio,functions:petPublico,functions:avisarTutor
-    ```
-    (As funções de WhatsApp ficam para depois, quando a API da Meta estiver aprovada — ver abaixo.)
-
-**Rodar o app**
-
-17. Abra o emulador (ou ligue o celular no cabo com "Depuração USB" ligada) e rode:
-    ```
-    flutter pub get
-    flutter run
-    ```
-
-**Liberar o Plus para testar**
-
-18. No console → Firestore → `usuarios` → seu usuário → mude o campo `plano` de `gratis` para `plus`.
-
-**Cadastrar um petshop parceiro**
-
-19. Firestore → **Iniciar coleção** `parceiros` → crie um documento seguindo `exemplo_parceiro.json`.
-
----
-
-## WhatsApp (Plus) — quando a API oficial da Meta estiver pronta
-
-1. Na Meta, crie e aprove 3 modelos de mensagem (idioma Português BR):
-   - `pet_lembrete_amanha`: "Oi {{1}}, amanhã o {{2}} tem {{3}}. 🐾"
-   - `pet_remedio_atrasado`: "{{1}}, o remédio do {{2}} das {{3}} ainda não foi marcado. Pode conferir?"
-   - `pet_achado`: "{{1}}, alguém achou o {{2}}! Fale com a pessoa: {{3}}"
-2. Você mesmo cadastra as chaves no terminal (elas não aparecem no código):
-   ```
-   firebase functions:secrets:set WHATSAPP_TOKEN
-   firebase functions:secrets:set WHATSAPP_PHONE_ID
-   firebase functions:secrets:set WHATSAPP_VERIFY
-   ```
-3. Publique: `firebase deploy --only functions`
-4. Na Meta, o endereço do webhook é o da função `whatsappWebhook` (aparece no terminal depois do deploy).
+### H. Cadastrar petshop parceiro
+18. Supabase → **Table Editor → parceiros → Insert row**, seguindo `exemplo_parceiro.json`.
 
 ---
 
 ## Como funcionam os avisos
+- **Alarme no celular (offline):** 7 dias antes, 1 dia antes, no dia e 2 dias depois (9h). Remédio toca todo dia no horário.
+- **Cascata da família:** a cada 5 min o servidor confere. Remédio 30 min sem "Já dei" → avisa o 2º da família; mais 30 min → o 3º.
+- **Sem internet:** o app mostra o que já tinha e guarda o que for cadastrado numa fila, que é enviada quando a internet volta.
 
-- **Alarme local (offline):** o próprio celular agenda 7 dias antes, 1 dia antes, no dia e 2 dias depois (às 9h). Remédio toca todo dia no horário. Funciona sem internet.
-- **Cascata da família:** a cada 5 min o servidor confere. Se o remédio passou 30 min sem "Já dei", avisa o 2º da família; 30 min depois, o 3º (ex: Ana → Carlos → avó).
-- **Achou o pet:** quem escaneia o QR manda WhatsApp para o número do Pet em Dia ou deixa recado na página. A família recebe. O número do tutor nunca aparece.
-
-## Regras de vacina (resumo)
-
-Baseado na diretriz WSAVA 2024 — a última dose do filhote tem que ser com **16 semanas ou mais**.
-
-- **Cachorro:** V10 com 45, 66 e 87 dias + **dose final com 112 dias (16 semanas)**. Antirrábica com 87 dias. Reforço anual.
-- **Gato:** V3/V4 com 60, 81 e 102 dias + **dose final com 116 dias**. Antirrábica com 102 dias. Reforço anual.
-- Gripe canina, giárdia, leishmaniose e FeLV: **opcionais, o veterinário decide** (o app não inventa data).
-- Pet adulto: o app pede a data da última vacina (ou a foto da carteirinha) e calcula o próximo reforço.
+## Regras de vacina
+Base WSAVA 2024 — última dose do filhote com **16 semanas ou mais**.
+- **Cachorro:** V10 com 45, 66 e 87 dias + dose final com 112 dias. Antirrábica com 87 dias. Reforço anual.
+- **Gato:** V3/V4 com 60, 81 e 102 dias + dose final com 116 dias. Antirrábica com 102 dias. Reforço anual.
+- Gripe canina, giárdia, leishmaniose e FeLV: o veterinário decide.
 - Sempre aparece: *"Calendário informativo, decisão final do veterinário."*
 
-## Falta fazer (próximas etapas)
-
-1. **Cobrança do Plus pela Google Play / App Store** (`in_app_purchase` + validação no servidor). A Play Store não aceita cobrança de assinatura por Pix/WhatsApp.
-2. **Painel web do Petshop Parceiro** (cadastrar ofertas e dar baixa no cupom).
-3. Ícone do app e tela de abertura com a logo.
+## Falta fazer
+1. Cobrança do Plus pela Google Play (a loja não aceita Pix/WhatsApp para assinatura).
+2. Painel web do Petshop Parceiro.
+3. Lembretes por WhatsApp (quando a API oficial da Meta estiver aprovada).
+4. Ícone do app e tela de abertura com a logo.
