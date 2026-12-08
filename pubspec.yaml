@@ -50,6 +50,25 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: any
+  flutter_native_splash: any
+
+# Ícone do app (rode: dart run flutter_launcher_icons)
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/marca/icone_1024.png"
+  adaptive_icon_background: "#0B3D2E"
+  adaptive_icon_foreground: "assets/marca/icone_frente_1024.png"
+  remove_alpha_ios: true
+
+# Tela de abertura (rode: dart run flutter_native_splash:create)
+flutter_native_splash:
+  color: "#0B3D2E"
+  image: "assets/marca/splash_logo_768.png"
+  android_12:
+    color: "#0B3D2E"
+    image: "assets/marca/icone_frente_1024.png"
 
 flutter:
   uses-material-design: true
