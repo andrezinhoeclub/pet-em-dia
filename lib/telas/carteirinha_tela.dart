@@ -49,7 +49,7 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
               const SizedBox(height: 8),
             ],
             const SizedBox(height: 8),
-            BotaoGrande('Tirar foto da carteirinha de papel',
+            BotaoGrande('Ler carteirinha de papel (foto ou celular)',
                 icone: Icons.photo_camera,
                 cor: Cores.verde,
                 carregando: _lendo,
@@ -168,8 +168,35 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
 
   /// Foto da carteirinha de papel → OCR → tutor confere → salva.
   Future<void> _lerFoto(List<Vacina> atuais) async {
-    final x = await ImagePicker()
-        .pickImage(source: ImageSource.camera, maxWidth: 2000, imageQuality: 90);
+    final origem = await showModalBottomSheet<ImageSource>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Carteirinha de papel',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 14),
+            BotaoGrande('Tirar foto agora',
+                icone: Icons.photo_camera,
+                aoApertar: () => Navigator.pop(ctx, ImageSource.camera)),
+            const SizedBox(height: 10),
+            BotaoGrande('Importar do celular',
+                icone: Icons.photo_library,
+                cor: Cores.verde,
+                contorno: true,
+                aoApertar: () => Navigator.pop(ctx, ImageSource.gallery)),
+            const SizedBox(height: 6),
+            const Text('Pode ser foto da galeria, print ou imagem recebida no WhatsApp.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Colors.black54)),
+          ]),
+        ),
+      ),
+    );
+    if (origem == null) return;
+    final x = await ImagePicker().pickImage(source: origem, maxWidth: 2000, imageQuality: 90);
     if (x == null) return;
     setState(() => _lendo = true);
     List<Vacina> achadas = [];
