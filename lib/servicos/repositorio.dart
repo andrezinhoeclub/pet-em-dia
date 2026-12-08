@@ -442,6 +442,12 @@ class Repositorio {
     await _sb.rpc('entrar_na_familia', params: {'p_codigo': codigo, 'p_nome': nome});
   }
 
+  /// Busca de novo os pets e a família (ex: depois de entrar com código).
+  Future<void> recarregarPets() async {
+    await _buscar('pets');
+    await _buscar('membros_pet', chave: const ['pet_id', 'user_id']);
+  }
+
   Future<void> salvarOrdemFamilia(String petId, List<MembroFamilia> fam) async {
     for (var i = 0; i < fam.length; i++) {
       await _gravar('membros_pet', 'update', {'ordem': i + 1},

@@ -5,10 +5,12 @@ class EstadoApp extends ChangeNotifier {
   String? _petAtivoId;
   bool _plus = false;
   String _nomeUsuario = '';
+  DateTime? _planoAte;
 
   String? get petAtivoId => _petAtivoId;
   bool get plus => _plus;
   String get nomeUsuario => _nomeUsuario;
+  DateTime? get planoAte => _planoAte;
 
   void escolherPet(String? id) {
     if (id == _petAtivoId) return;
@@ -16,10 +18,11 @@ class EstadoApp extends ChangeNotifier {
     notifyListeners();
   }
 
-  void atualizarUsuario({required bool plus, required String nome}) {
-    if (plus == _plus && nome == _nomeUsuario) return;
+  void atualizarUsuario({required bool plus, required String nome, DateTime? planoAte}) {
+    if (plus == _plus && nome == _nomeUsuario && planoAte == _planoAte) return;
     _plus = plus;
     _nomeUsuario = nome;
+    _planoAte = planoAte;
     notifyListeners();
   }
 }

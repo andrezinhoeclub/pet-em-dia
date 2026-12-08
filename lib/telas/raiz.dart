@@ -6,7 +6,7 @@ import '../models/pet.dart';
 import '../servicos/estado_app.dart';
 import '../servicos/notificacoes.dart';
 import '../servicos/repositorio.dart';
-import 'adicionar_pet_tela.dart';
+import 'comecar_tela.dart';
 import 'carteirinha_tela.dart';
 import 'descontos_tela.dart';
 import 'hoje_tela.dart';
@@ -31,7 +31,7 @@ class _RaizState extends State<Raiz> {
     _subUsuario = repo.usuario().listen((u) {
       final ate = DateTime.tryParse('${u['plano_ate'] ?? ''}');
       final plus = u['plano'] == 'plus' && (ate == null || ate.isAfter(DateTime.now()));
-      estado.atualizarUsuario(plus: plus, nome: u['nome'] ?? '');
+      estado.atualizarUsuario(plus: plus, nome: u['nome'] ?? '', planoAte: ate?.toLocal());
     });
     Notificacoes.temPermissao().then((ok) {
       if (!mounted) return;
@@ -62,8 +62,8 @@ class _RaizState extends State<Raiz> {
         if (!snap.hasData) {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
-        // Primeiro acesso: cadastra o pet antes de tudo.
-        if (pets.isEmpty) return const AdicionarPetTela(primeiro: true);
+        // Primeiro acesso: código da família OU cadastrar o pet.
+        if (pets.isEmpty) return const ComecarTela();
 
         if (estado.petAtivoId == null || !pets.any((p) => p.id == estado.petAtivoId)) {
           WidgetsBinding.instance

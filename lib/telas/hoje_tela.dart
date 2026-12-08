@@ -8,6 +8,7 @@ import '../models/vacina.dart';
 import '../servicos/repositorio.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import 'configuracoes_tela.dart';
 import 'qr_perdido_tela.dart';
 
 /// TELA 1 — Início / Hoje.
@@ -25,6 +26,14 @@ class HojeTela extends StatelessWidget {
           SizedBox(width: 10),
           Text('Pet em Dia'),
         ]),
+        actions: [
+          IconButton(
+            tooltip: 'Configurações',
+            icon: const Icon(Icons.settings, size: 28),
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const ConfiguracoesTela())),
+          ),
+        ],
       ),
       body: StreamBuilder<List<Vacina>>(
         stream: repo.vacinas(pet.id),

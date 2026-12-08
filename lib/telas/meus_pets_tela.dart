@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/pet.dart';
-import '../servicos/auth_servico.dart';
 import '../servicos/estado_app.dart';
 import '../servicos/repositorio.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
-import '../servicos/seguranca.dart';
 import 'adicionar_pet_tela.dart';
+import 'configuracoes_tela.dart';
 import 'editar_pet_tela.dart';
 import 'plus_tela.dart';
 
@@ -30,9 +29,10 @@ class MeusPetsTela extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(title: const Text('Meus Pets'), actions: [
             IconButton(
-              tooltip: 'Sair',
-              icon: const Icon(Icons.logout),
-              onPressed: () => _sair(context),
+              tooltip: 'Configurações',
+              icon: const Icon(Icons.settings, size: 28),
+              onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const ConfiguracoesTela())),
             ),
           ]),
           body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -75,9 +75,6 @@ class MeusPetsTela extends StatelessWidget {
             const SizedBox(height: 18),
             _Familia(pet: ativo),
             const SizedBox(height: 14),
-            BotaoGrande('Recebi um código da família',
-                cor: Cores.verde, contorno: true, aoApertar: () => _entrarComCodigo(context)),
-            const SizedBox(height: 14),
             if (guardados.isNotEmpty) ...[
               const Padding(
                 padding: EdgeInsets.only(top: 6, bottom: 8),
@@ -97,8 +94,6 @@ class MeusPetsTela extends StatelessWidget {
                 ),
               const SizedBox(height: 14),
             ],
-            const _CardDigital(),
-            const SizedBox(height: 14),
             if (!estado.plus)
               BotaoGrande('Conhecer o Pet em Dia Plus',
                   icone: Icons.star_rounded,
@@ -109,53 +104,6 @@ class MeusPetsTela extends StatelessWidget {
         );
       },
     );
-  }
-
-  /// Sair da conta: avisa que é melhor só bloquear com a digital.
-  Future<void> _sair(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Sair da conta?'),
-        content: const Text(
-            'Não precisa sair para proteger o app: ligue "Entrar com a digital" '
-            'aqui em Pets. Se sair, na volta é só tocar em "Entrar com Google" '
-            'que a mesma conta já aparece escolhida.',
-            style: TextStyle(fontSize: 17)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Ficar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sair')),
-        ],
-      ),
-    );
-    if (ok == true) await AuthServico().sair();
-  }
-
-  Future<void> _entrarComCodigo(BuildContext context) async {
-    final codigo = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Código da família'),
-        content: TextField(
-          controller: codigo,
-          textCapitalization: TextCapitalization.characters,
-          style: const TextStyle(fontSize: 26, letterSpacing: 6, fontWeight: FontWeight.w800),
-          decoration: const InputDecoration(hintText: 'ABC123'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Entrar')),
-        ],
-      ),
-    );
-    if (ok != true || codigo.text.trim().isEmpty) return;
-    try {
-      await repo.entrarNaFamilia(codigo.text, estado.nomeUsuario);
-      if (context.mounted) avisar(context, 'Pronto! Agora você recebe os avisos do pet.');
-    } catch (e) {
-      if (context.mounted) avisar(context, 'Código inválido ou vencido.', erro: true);
-    }
   }
 }
 
@@ -252,53 +200,8 @@ class _Familia extends StatelessWidget {
     final codigo = await repo.criarConvite(pet.id);
     await Share.share(
         'Vem cuidar do ${pet.nome} comigo no app Pet em Dia! 🐾\n'
-        'Baixe o app, entre com seu celular, vá em "Pets" → '
-        '"Recebi um código da família" e digite: $codigo');
-  }
-}
-
-
-/// Liga/desliga "Entrar com a digital".
-class _CardDigital extends StatefulWidget {
-  const _CardDigital();
-  @override
-  State<_CardDigital> createState() => _CardDigitalState();
-}
-
-class _CardDigitalState extends State<_CardDigital> {
-  bool? _disponivel;
-  bool _ligada = Seguranca.digitalLigada;
-
-  @override
-  void initState() {
-    super.initState();
-    Seguranca.disponivel().then((v) {
-      if (mounted) setState(() => _disponivel = v);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_disponivel != true) return const SizedBox.shrink();
-    return Card(
-      child: SwitchListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        secondary: const Icon(Icons.fingerprint, size: 36, color: Cores.verde),
-        title: const Text('Entrar com a digital',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        subtitle: const Text('Pede a digital (ou o rosto) ao abrir o app'),
-        value: _ligada,
-        activeThumbColor: Cores.laranja,
-        onChanged: (v) async {
-          // Confirma a digital antes de ligar, para ter certeza que funciona.
-          if (v && !await Seguranca.confirmar('Confirme sua digital para ligar')) return;
-          await Seguranca.ligarDigital(v);
-          setState(() => _ligada = v);
-          if (context.mounted) {
-            avisar(context, v ? 'Digital ligada! 🔒' : 'Digital desligada.');
-          }
-        },
-      ),
-    );
+        'Baixe o app, entre com o Google e, na tela "Como você quer começar?", '
+        'digite o código: $codigo\n'
+        '(Se já usa o app: ⚙️ Configurações → "Recebi um código da família")');
   }
 }

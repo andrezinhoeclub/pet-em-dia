@@ -105,6 +105,17 @@ class Notificacoes {
     } catch (_) {}
   }
 
+  /// Manda um aviso na hora, para conferir se está funcionando.
+  static Future<bool> testar() async {
+    if (!await temPermissao() && !await pedirPermissao()) return false;
+    await _local.show(
+        id: 999,
+        title: 'Pet em Dia 🐾',
+        body: 'Os avisos estão funcionando!',
+        notificationDetails: _detalhes);
+    return true;
+  }
+
   /// Refaz todos os alarmes locais a partir dos dados (também offline,
   /// porque os dados ficam guardados no celular).
   static Future<void> sincronizar() async {
