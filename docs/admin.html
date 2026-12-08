@@ -39,9 +39,9 @@ button.grande{font-size:20px;padding:18px 28px;border-radius:18px}
 input,select,textarea{font-family:inherit;font-size:15px;padding:10px 12px;border:1px solid #ddd;border-radius:10px;width:100%}
 .busca{max-width:380px;margin-bottom:12px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
-.fundo{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:9}
+.fundo{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:2000}
 .modal{background:#fff;border-radius:20px;padding:22px;width:620px;max-height:92vh;overflow:auto}
-.mapa{height:260px;border-radius:14px;margin-top:8px;border:1px solid #ddd}
+.mapa{height:260px;border-radius:14px;margin-top:8px;border:1px solid #ddd;position:relative;z-index:0}
 .modal h3{color:var(--verde);margin:0 0 10px}
 .op{border:2px solid #ddd;border-radius:12px;padding:10px 12px;margin:6px 0;font-weight:700;cursor:pointer}
 .op.sel{border-color:var(--laranja);background:#fff3e6}
@@ -49,7 +49,7 @@ input,select,textarea{font-family:inherit;font-size:15px;padding:10px 12px;borde
 label{display:block;font-size:13px;color:#666;margin:10px 0 4px;font-weight:700}
 .mini{font-size:13px;color:#777}
 .oferta{border:1px dashed #ccc;border-radius:12px;padding:10px;margin:8px 0}
-#aviso{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--verde);color:#fff;padding:12px 20px;border-radius:12px;display:none;z-index:10}
+#aviso{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--verde);color:#fff;padding:12px 20px;border-radius:12px;display:none;z-index:2100}
 </style>
 </head>
 <body>
