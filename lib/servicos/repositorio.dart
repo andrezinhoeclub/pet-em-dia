@@ -500,6 +500,13 @@ class Repositorio {
   }
 
 
+  /// Apaga a conta inteira no servidor (fotos, pets, histórico e login).
+  Future<void> excluirConta() async {
+    final r = await _sb.functions.invoke('excluir-conta');
+    final dados = r.data is Map ? r.data as Map : const {};
+    if (dados['ok'] != true) throw Exception(dados['erro'] ?? 'O servidor não confirmou.');
+  }
+
   // =====================================================================
   // INDICAÇÕES de veterinário/petshop
   // =====================================================================

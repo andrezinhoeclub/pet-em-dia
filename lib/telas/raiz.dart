@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/pet.dart';
+import '../servicos/compras.dart';
 import '../servicos/estado_app.dart';
 import '../servicos/notificacoes.dart';
 import '../servicos/repositorio.dart';
@@ -35,6 +36,9 @@ class _RaizState extends State<Raiz> with WidgetsBindingObserver {
       _conferirPlano();
     });
     WidgetsBinding.instance.addObserver(this);
+    // Renovação do Plus pela Google: confere as assinaturas ao abrir o app.
+    Compras.iniciar();
+    Compras.restaurar();
     Notificacoes.temPermissao().then((ok) {
       if (!mounted) return;
       setState(() => _temPermissao = ok);

@@ -92,6 +92,66 @@ class _ConfiguracoesTelaState extends State<ConfiguracoesTela> {
     await AuthServico().sair();
   }
 
+  Future<void> _excluirConta() async {
+    final texto = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Excluir sua conta?'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text(
+                  'Vamos apagar PARA SEMPRE:\n• seus pets, vacinas e carteirinhas\n• lembretes e fotos\n• seus dados de login\n\n'
+                  'Pets da família que são de outra pessoa continuam com ela.',
+                  style: TextStyle(fontSize: 16)),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFFFF8E1), borderRadius: BorderRadius.circular(12)),
+                child: const Text('Se você assina o Plus, cancele também no Google Play → Assinaturas.',
+                    style: TextStyle(fontSize: 14)),
+              ),
+              const SizedBox(height: 12),
+              const Text('Para confirmar, digite EXCLUIR', style: TextStyle(fontSize: 14)),
+              TextField(
+                controller: texto,
+                textCapitalization: TextCapitalization.characters,
+                onChanged: (_) => setD(() {}),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Cores.vermelho),
+                onPressed: texto.text.trim().toUpperCase() == 'EXCLUIR'
+                    ? () => Navigator.pop(ctx, true)
+                    : null,
+                child: const Text('Excluir')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()));
+    try {
+      await repo.excluirConta();
+      if (!mounted) return;
+      Navigator.popUntil(context, (r) => r.isFirst);
+      await AuthServico().sair();
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context);
+      avisar(context, motivoErro(e, 'excluir a conta'), erro: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = Supabase.instance.client.auth.currentUser;
@@ -179,8 +239,27 @@ class _ConfiguracoesTelaState extends State<ConfiguracoesTela> {
                 Uri.parse('https://wa.me/$whatsappPetEmDia?text=${Uri.encodeComponent('Oi! Preciso de ajuda com o app Pet em Dia.')}'),
                 mode: LaunchMode.externalApplication),
           )),
+          _card(ListTile(
+            leading: const Text('📄', style: TextStyle(fontSize: 26)),
+            title: const Text('Política de privacidade',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => launchUrl(Uri.parse(urlPrivacidade), mode: LaunchMode.externalApplication),
+          )),
           const SizedBox(height: 10),
           BotaoGrande('Sair da conta', cor: Cores.vermelho, contorno: true, aoApertar: _sair),
+          const SizedBox(height: 24),
+          Center(
+            child: TextButton(
+              onPressed: _excluirConta,
+              child: const Text('Excluir minha conta',
+                  style: TextStyle(
+                      fontSize: 16, color: Cores.vermelho, fontWeight: FontWeight.w700,
+                      decoration: TextDecoration.underline, decorationColor: Cores.vermelho)),
+            ),
+          ),
+          const Center(
+              child: Text('Versão $versaoApp', style: TextStyle(fontSize: 13, color: Colors.black45))),
           const SizedBox(height: 20),
         ]),
       ),

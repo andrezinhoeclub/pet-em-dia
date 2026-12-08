@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="img/favicon.png">
+<title>Pet em Dia · Excluir conta</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--verde:#0B3D2E;--laranja:#FF7A00;--verm:#E53935}
+body{margin:0;font-family:system-ui,sans-serif;background:#F2F2F2;color:#1b1b1b;line-height:1.55}
+header{background:var(--verde);color:#fff;padding:22px 18px;display:flex;align-items:center;gap:12px}
+header img{width:44px;height:44px;border-radius:10px}
+main{max-width:620px;margin:0 auto;padding:18px}
+section{background:#fff;border-radius:16px;padding:16px 18px;margin-bottom:12px}
+h1{font-size:22px;margin:0}h2{color:var(--verde);font-size:18px;margin:0 0 6px}
+button{border:0;border-radius:14px;padding:14px 18px;font-size:17px;font-weight:800;cursor:pointer;width:100%;margin-top:10px}
+.g{background:var(--verde);color:#fff}.r{background:var(--verm);color:#fff}.o{background:#fff;border:2px solid var(--verde);color:var(--verde)}
+input{width:100%;box-sizing:border-box;font-size:18px;padding:12px;border:1px solid #ccc;border-radius:12px;margin-top:6px}
+a{color:#b55400;font-weight:700}
+#msg{font-weight:700;margin-top:10px}
+</style>
+</head>
+<body>
+<header><img src="img/logo.png" alt=""><div><h1>Pet em Dia</h1><small style="color:#ddd">Excluir conta e dados · Clic Apps</small></div></header>
+<main>
+<section><h2>O que é apagado</h2>
+Ao excluir a conta, apagamos <b>para sempre</b>: seus pets, vacinas, carteirinhas, fotos, lembretes, cupons, indicações e seus dados de login (nome e e-mail).
+Pets de outra pessoa em que você era da família continuam com o dono. Nada fica guardado depois da exclusão.<br><br>
+Se você assina o Plus, cancele também no <b>Google Play → Assinaturas</b>.</section>
+
+<section><h2>Excluir agora</h2>
+<div id="fora">Entre com a mesma conta Google que você usa no app.
+<button class="g" onclick="entrar()">Entrar com Google</button></div>
+<div id="dentro" style="display:none">
+Conta: <b id="email"></b><br><br>
+Para confirmar, digite <b>EXCLUIR</b>:
+<input id="conf" autocomplete="off">
+<button class="r" onclick="excluir()">Excluir minha conta</button>
+<button class="o" onclick="sair()">Cancelar e sair</button>
+</div>
+<div id="msg"></div></section>
+
+<section><h2>Prefere pedir por mensagem?</h2>
+Mande "Quero excluir minha conta" e o seu e-mail para o WhatsApp
+<a href="https://wa.me/5541995906901?text=Quero%20excluir%20minha%20conta%20do%20Pet%20em%20Dia">(41) 99590-6901</a>.
+Fazemos a exclusão em até 7 dias.<br><br>
+Também dá para excluir pelo app: <b>Configurações → Excluir minha conta</b>.</section>
+</main>
+<script>
+const sb = supabase.createClient(
+  "https://zhntqdaffqjxxsugbxpy.supabase.co",
+  "sb_publishable_iBeMdU3hsikJ5wrg1x1G-A_30yBpCe7"
+);
+const $ = (s) => document.querySelector(s);
+async function entrar(){
+  await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+}
+async function sair(){ await sb.auth.signOut(); location.reload(); }
+async function mostrar(){
+  const { data: { session } } = await sb.auth.getSession();
+  $("#fora").style.display = session ? "none" : "block";
+  $("#dentro").style.display = session ? "block" : "none";
+  if (session) $("#email").textContent = session.user.email;
+}
+async function excluir(){
+  if ($("#conf").value.trim().toUpperCase() !== "EXCLUIR") { $("#msg").textContent = "Digite EXCLUIR para confirmar."; return; }
+  $("#msg").textContent = "Excluindo…";
+  const { data, error } = await sb.functions.invoke("excluir-conta");
+  if (error || !data?.ok) { $("#msg").textContent = "Não deu certo. Fale com a gente pelo WhatsApp abaixo."; return; }
+  await sb.auth.signOut();
+  $("#dentro").style.display = "none"; $("#fora").style.display = "none";
+  $("#msg").textContent = "Pronto! Sua conta e todos os dados foram apagados. 💚";
+}
+sb.auth.onAuthStateChange(() => mostrar());
+mostrar();
+</script>
+</body>
+</html>

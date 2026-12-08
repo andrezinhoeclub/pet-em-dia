@@ -20,3 +20,10 @@ const whatsappPetEmDia = '5541995906901';
 const precoPlusMensal = 'R\$ 14,90/mês';
 const precoPlusAnual = 'R\$ 129/ano';
 const precoPlaquinha = 'R\$ 49,90';
+
+/// Versão mostrada em Configurações (igual ao pubspec.yaml).
+const versaoApp = '1.0.0';
+
+/// Páginas públicas (GitHub Pages).
+const urlPrivacidade = 'https://andrezinhoeclub.github.io/pet-em-dia/privacidade';
+const urlExcluirConta = 'https://andrezinhoeclub.github.io/pet-em-dia/excluir-conta';
