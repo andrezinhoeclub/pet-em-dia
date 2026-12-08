@@ -71,6 +71,7 @@ label{display:block;font-size:13px;color:#666;margin:10px 0 4px;font-weight:700}
     <div class="it" data-p="indicacoes">💡 Indicações</div>
     <div class="it" data-p="cupons">🏷️ Cupons</div>
     <div class="it" data-p="pets">🐶 Pets cadastrados</div>
+    <div class="it" data-p="limpeza">🧹 Contas paradas</div>
     <div class="it sair" onclick="sair()">↩ Sair</div>
   </div>
   <main id="conteudo"></main>
@@ -116,7 +117,7 @@ async function iniciar(){
 
 function abrir(p){
   document.querySelectorAll(".it[data-p]").forEach((el) => el.classList.toggle("on", el.dataset.p === p));
-  ({ resumo, usuarios, parceiros, indicacoes, cupons, pets })[p]();
+  ({ resumo, usuarios, parceiros, indicacoes, cupons, pets, limpeza })[p]();
 }
 
 // ---------------- RESUMO ----------------
@@ -396,6 +397,44 @@ async function pets(){
   const st = { ativo: "✅ Ativo", faleceu: "🌈 Faleceu", doado: "🏠 Doado" };
   const linhas = data.map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td>${p.especie === "gato" ? "🐈 Gato" : "🐕 Cachorro"}</td><td>${esc(p.raca)}</td><td>${esc(p.dono)}</td><td>${st[p.status] || p.status}</td></tr>`).join("");
   $("#conteudo").innerHTML = `<h2>Pets cadastrados (${data.length})</h2><div class="card"><table><tr><th>Nome</th><th>Espécie</th><th>Raça</th><th>Tutor</th><th>Situação</th></tr>${linhas}</table></div>`;
+}
+
+// ---------------- CONTAS PARADAS ----------------
+let mesesLimpeza = 12, listaParadas = [];
+async function limpeza(){
+  $("#conteudo").innerHTML = "<h2>Contas paradas</h2><p>Carregando…</p>";
+  const { data, error } = await sb.rpc("admin_inativos", { p_meses: mesesLimpeza });
+  if (error) return $("#conteudo").innerHTML = "<h2>Contas paradas</h2><p>Erro: " + esc(error.message) + "</p>";
+  listaParadas = data;
+  const opcoes = [3, 6, 12, 24].map((m) => `<button class="${m === mesesLimpeza ? "" : "o"}" onclick="mesesLimpeza=${m};limpeza()">${m} meses</button>`).join(" ");
+  const linhas = data.map((u) => `<tr><td><b>${esc(u.nome) || "—"}</b><div class="mini">${esc(u.email)}</div></td>
+    <td>${fmt(u.ultimo_uso)}</td><td>${u.pets}</td></tr>`).join("");
+  $("#conteudo").innerHTML = `<h2>Contas paradas</h2>
+    <div class="card">
+      <p>Sem abrir o app há mais de: ${opcoes}</p>
+      <p class="mini">Nunca entram na lista: administradores, quem tem Plus valendo e quem divide pet com um familiar que ainda usa o app.</p>
+    </div>
+    <div class="card">
+      <p><b>${data.length}</b> conta(s) parada(s) há mais de ${mesesLimpeza} meses.</p>
+      ${data.length ? `<button class="r" onclick="confirmarLimpeza()">🗑️ Excluir ${data.length} conta(s)</button>` : ""}
+      <table style="margin-top:12px"><tr><th>Usuário</th><th>Último uso</th><th>Pets</th></tr>${linhas || "<tr><td colspan=3>Ninguém parado nesse prazo. 🎉</td></tr>"}</table>
+    </div>`;
+}
+function confirmarLimpeza(){
+  abrirModal(`<h3>Excluir ${listaParadas.length} conta(s)?</h3>
+    <p>Apaga a conta, os pets, as fotos e o histórico dessas pessoas. <b>Não dá para desfazer.</b></p>
+    <p>Digite <b>EXCLUIR</b> para confirmar:</p>
+    <input id="confLimpeza" autocomplete="off">
+    <div style="margin-top:14px"><button onclick="fecharModal()">Cancelar</button>
+    <button class="r" onclick="executarLimpeza()">Excluir</button></div>`);
+}
+async function executarLimpeza(){
+  if ($("#confLimpeza").value.trim().toUpperCase() !== "EXCLUIR") return avisar("Digite EXCLUIR para confirmar.");
+  fecharModal(); avisar("Excluindo… pode levar um minuto.");
+  const { data, error } = await sb.functions.invoke("limpar-inativos", { body: { meses: mesesLimpeza } });
+  if (error || data?.erro) return avisar("Erro: " + (data?.erro || error.message));
+  avisar(`${data.apagados} conta(s) excluída(s).` + (data.falhas.length ? ` ${data.falhas.length} falharam.` : ""));
+  limpeza();
 }
 
 sb.auth.onAuthStateChange(() => iniciar());
