@@ -10,6 +10,7 @@ import '../logica/racas.dart';
 import '../models/pet.dart';
 import '../models/vacina.dart';
 import '../servicos/estado_app.dart';
+import '../servicos/fotos_carteirinha.dart';
 import '../servicos/notificacoes.dart';
 import '../servicos/ocr_carteirinha.dart';
 import '../servicos/pdf_servico.dart';
@@ -34,6 +35,25 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
   double _kgPorComprimido = 10;
 
   Pet get pet => widget.pet;
+  List<File> _locais = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarLocais(enviar: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant CarteirinhaTela old) {
+    super.didUpdateWidget(old);
+    if (old.pet.id != widget.pet.id) _carregarLocais(enviar: true);
+  }
+
+  Future<void> _carregarLocais({bool enviar = false}) async {
+    if (enviar) await FotosCarteirinha.enviarPendentes(pet.id);
+    final l = await FotosCarteirinha.locais(pet.id);
+    if (mounted) setState(() => _locais = l);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,13 +69,34 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
               const SizedBox(height: 8),
             ],
             const SizedBox(height: 8),
-            if (pet.carteirinhaFotos.isNotEmpty) ...[
+            if (pet.carteirinhaFotos.isNotEmpty || _locais.isNotEmpty) ...[
               const Text('📄 Carteirinha de papel',
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
               const SizedBox(height: 8),
               SizedBox(
                 height: 130,
                 child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final f in _locais)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: GestureDetector(
+                        onTap: () => _verFoto(null, local: f),
+                        child: Stack(children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Image.file(f, width: 100, height: 130, fit: BoxFit.cover),
+                          ),
+                          const Positioned(
+                            right: 4,
+                            top: 4,
+                            child: CircleAvatar(
+                                radius: 13,
+                                backgroundColor: Cores.amarelo,
+                                child: Text('⏳', style: TextStyle(fontSize: 12))),
+                          ),
+                        ]),
+                      ),
+                    ),
                   for (final url in pet.carteirinhaFotos)
                     Padding(
                       padding: const EdgeInsets.only(right: 10),
@@ -221,10 +262,14 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
     final x = await ImagePicker().pickImage(source: origem, maxWidth: 2000, imageQuality: 90);
     if (x == null) return;
     setState(() => _lendo = true);
-    // Guarda a foto da carteirinha (aparece aqui e vai junto no PDF).
-    repo.adicionarFotoCarteirinha(pet.id, File(x.path)).catchError((_) {
-      if (mounted) avisar(context, 'Não deu para guardar a foto da carteirinha (sem internet?).', erro: true);
-    });
+    // Guarda a foto da carteirinha: no celular na hora, na nuvem quando der.
+    final erroEnvio = await FotosCarteirinha.guardar(pet.id, File(x.path));
+    await _carregarLocais();
+    if (erroEnvio != null && mounted) {
+      avisar(context,
+          'Foto guardada no celular. Vai para a nuvem quando der certo'
+          '${erroEnvio.contains('carteirinha_fotos') ? ' (falta rodar o SQL novo no Supabase)' : ''}.');
+    }
     List<Vacina> achadas = [];
     String? erroLeitura;
     try {
@@ -319,12 +364,20 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
     if (mounted) avisar(context, '${escolhidas.length} vacinas salvas. ✅');
   }
 
-  void _verFoto(String url) => showDialog(
+  void _verFoto(String? url, {File? local}) => showDialog(
         context: context,
         builder: (ctx) => Dialog(
           insetPadding: const EdgeInsets.all(12),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Flexible(child: InteractiveViewer(child: Image.network(url))),
+            Flexible(
+                child: InteractiveViewer(
+                    child: local != null ? Image.file(local) : Image.network(url!))),
+            if (local != null)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('⏳ Salva no celular, esperando internet para ir à nuvem.',
+                    style: TextStyle(fontSize: 14)),
+              ),
             Padding(
               padding: const EdgeInsets.all(12),
               child: Row(children: [
@@ -335,7 +388,12 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
                     onPressed: () async {
                       Navigator.pop(ctx);
                       try {
-                        await repo.removerFotoCarteirinha(pet.id, url);
+                        if (local != null) {
+                          await FotosCarteirinha.apagarLocal(local);
+                          await _carregarLocais();
+                        } else {
+                          await repo.removerFotoCarteirinha(pet.id, url!);
+                        }
                       } catch (_) {
                         if (mounted) avisar(context, 'Não deu para remover. Confira a internet.', erro: true);
                       }
@@ -369,7 +427,7 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
     }
     setState(() => _gerandoPdf = true);
     try {
-      await PdfServico.enviarCarteirinha(pet, vacinas);
+      await PdfServico.enviarCarteirinha(pet, vacinas, locais: _locais);
     } finally {
       if (mounted) setState(() => _gerandoPdf = false);
     }

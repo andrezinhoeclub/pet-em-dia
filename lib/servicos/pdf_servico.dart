@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
@@ -18,7 +19,8 @@ final _fmt = DateFormat('dd/MM/yyyy');
 
 class PdfServico {
   /// Carteirinha bonita para mandar pro hotel ou vet.
-  static Future<Uint8List> carteirinha(Pet pet, List<Vacina> vacinas) async {
+  static Future<Uint8List> carteirinha(Pet pet, List<Vacina> vacinas,
+      {List<File> locais = const []}) async {
     final doc = pw.Document();
     pw.ImageProvider? foto;
     if (pet.fotoUrl != null) {
@@ -77,9 +79,19 @@ class PdfServico {
       ],
     ));
     // Fotos da carteirinha de papel, uma por página.
+    final imagens = <pw.ImageProvider>[];
     for (final url in pet.carteirinhaFotos) {
       try {
-        final img = await networkImage(url);
+        imagens.add(await networkImage(url));
+      } catch (_) {}
+    }
+    for (final f in locais) {
+      try {
+        imagens.add(pw.MemoryImage(await f.readAsBytes()));
+      } catch (_) {}
+    }
+    for (final img in imagens) {
+      try {
         doc.addPage(pw.Page(
           pageFormat: PdfPageFormat.a4,
           margin: const pw.EdgeInsets.all(28),
@@ -115,8 +127,9 @@ class PdfServico {
   }
 
   /// Abre o menu de compartilhar já com o PDF (o tutor escolhe WhatsApp).
-  static Future<void> enviarCarteirinha(Pet pet, List<Vacina> vacinas) async {
-    final bytes = await carteirinha(pet, vacinas);
+  static Future<void> enviarCarteirinha(Pet pet, List<Vacina> vacinas,
+      {List<File> locais = const []}) async {
+    final bytes = await carteirinha(pet, vacinas, locais: locais);
     await Share.shareXFiles(
       [XFile.fromData(bytes, mimeType: 'application/pdf', name: 'Carteirinha ${pet.nome}.pdf')],
       text: 'Carteirinha de vacinação do ${pet.nome} (Pet em Dia)',

@@ -27,6 +27,9 @@ class _DescontosTelaState extends State<DescontosTela> {
   LatLng? _eu;
   String? _pegando;
   String _tipo = 'petshop'; // 'petshop' | 'veterinario'
+  double? _raioKm = 15; // null = todos
+  String _cidade = '';
+  final _mapa = MapController();
 
   @override
   void initState() {
@@ -41,7 +44,12 @@ class _DescontosTelaState extends State<DescontosTela> {
       if (p == LocationPermission.denied || p == LocationPermission.deniedForever) return;
       final pos = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium));
-      if (mounted) setState(() => _eu = LatLng(pos.latitude, pos.longitude));
+      if (mounted) {
+        setState(() => _eu = LatLng(pos.latitude, pos.longitude));
+        try {
+          _mapa.move(_eu!, 12);
+        } catch (_) {}
+      }
     } catch (_) {}
   }
 
@@ -109,6 +117,17 @@ class _DescontosTelaState extends State<DescontosTela> {
             parceiros = parceiros.where((p) => (p['ofertas'] as List? ?? []).any((o) =>
                 '${o['categoria']} ${o['titulo']}'.toLowerCase().contains(widget.filtro!))).toList();
           }
+          // Busca por cidade (ou bairro/endereço) tem prioridade sobre o raio.
+          final busca = _cidade.trim().toLowerCase();
+          if (busca.isNotEmpty) {
+            parceiros = parceiros
+                .where((p) => '${p['cidade'] ?? ''} ${p['endereco'] ?? ''} ${p['nome'] ?? ''}'
+                    .toLowerCase()
+                    .contains(busca))
+                .toList();
+          } else if (_raioKm != null && _eu != null) {
+            parceiros = parceiros.where((p) => (_km(p) ?? 0) <= _raioKm!).toList();
+          }
           parceiros.sort((a, b) => (_km(a) ?? 999).compareTo(_km(b) ?? 999));
 
           return ListView(padding: const EdgeInsets.all(16), children: [
@@ -119,13 +138,39 @@ class _DescontosTelaState extends State<DescontosTela> {
                 _abaTipo('veterinario', '🩺 Veterinários'),
               ]),
               const SizedBox(height: 12),
+              TextField(
+                style: const TextStyle(fontSize: 18),
+                decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search), hintText: 'Buscar por cidade ou bairro'),
+                onChanged: (v) => setState(() => _cidade = v),
+              ),
+              const SizedBox(height: 10),
+              if (_cidade.trim().isEmpty)
+                Wrap(spacing: 8, children: [
+                  for (final r in [5.0, 15.0, 30.0, null])
+                    ChoiceChip(
+                      label: Text(r == null ? 'Todos' : 'Até ${r.toInt()} km',
+                          style: const TextStyle(fontSize: 16)),
+                      selected: _raioKm == r,
+                      selectedColor: const Color(0xFFFFE7D1),
+                      onSelected: (_) => setState(() => _raioKm = r),
+                    ),
+                ]),
+              if (_eu == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text('📍 Ligue a localização do celular para ver os mais perto de você.',
+                      style: TextStyle(fontSize: 14, color: Colors.black54)),
+                ),
+              const SizedBox(height: 12),
             ],
             ClipRRect(
               borderRadius: BorderRadius.circular(22),
               child: SizedBox(
                 height: 200,
                 child: FlutterMap(
-                  options: MapOptions(initialCenter: _eu ?? _pinhais, initialZoom: 13),
+                  mapController: _mapa,
+                  options: MapOptions(initialCenter: _eu ?? _pinhais, initialZoom: 12),
                   children: [
                     TileLayer(
                       urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',

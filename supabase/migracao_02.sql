@@ -167,3 +167,6 @@ grant update (nome, telefone, fcm_tokens, whatsapp_lembretes) on public.perfis t
 
 -- Fotos da carteirinha de papel
 alter table public.pets add column if not exists carteirinha_fotos text[] not null default '{}';
+
+-- Cidade do parceiro (busca por cidade no app)
+alter table public.parceiros add column if not exists cidade text;

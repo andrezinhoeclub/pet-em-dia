@@ -6,6 +6,8 @@
 <meta name="robots" content="noindex">
 <title>Pet em Dia · Administrador</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
 :root{--verde:#0B3D2E;--laranja:#FF7A00;--cinza:#F2F2F2;--ok:#2E7D32;--verm:#E53935;--amar:#FFC107}
 *{box-sizing:border-box}
@@ -38,7 +40,8 @@ input,select,textarea{font-family:inherit;font-size:15px;padding:10px 12px;borde
 .busca{max-width:380px;margin-bottom:12px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
 .fundo{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:9}
-.modal{background:#fff;border-radius:20px;padding:22px;width:520px;max-height:90vh;overflow:auto}
+.modal{background:#fff;border-radius:20px;padding:22px;width:620px;max-height:92vh;overflow:auto}
+.mapa{height:260px;border-radius:14px;margin-top:8px;border:1px solid #ddd}
 .modal h3{color:var(--verde);margin:0 0 10px}
 .op{border:2px solid #ddd;border-radius:12px;padding:10px 12px;margin:6px 0;font-weight:700;cursor:pointer}
 .op.sel{border-color:var(--laranja);background:#fff3e6}
@@ -85,7 +88,7 @@ const fmt = (d) => d ? new Date(d).toLocaleDateString("pt-BR") : "—";
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function avisar(t){ const a=$("#aviso"); a.textContent=t; a.style.display="block"; setTimeout(()=>a.style.display="none",3000); }
 function abrirModal(html){ $("#modal").innerHTML=html; $("#fundo").style.display="flex"; }
-function fecharModal(){ $("#fundo").style.display="none"; }
+function fecharModal(){ $("#fundo").style.display="none"; if (mapaP) { mapaP.remove(); mapaP = null; } }
 $("#fundo").onclick=(e)=>{ if(e.target.id==="fundo") fecharModal(); };
 
 async function entrar(){
@@ -200,12 +203,22 @@ async function parceiros(){
   const linhas = data.map((p) => `<tr>
     <td><b>${esc(p.nome)}</b><div class="mini">${esc(p.endereco)}</div></td>
     <td>${p.tipo === "veterinario" ? '<span class="tag vet">🩺 Veterinário</span>' : '<span class="tag plus">🏪 Petshop</span>'}</td>
+    <td>${esc(p.cidade) || "—"}</td>
     <td>${(p.ofertas || []).length}</td>
     <td>${p.ativo ? "✅ Ativo" : "⏸ Pausado"}</td>
     <td><button class="o" onclick="modalParceiro('${p.id}')">Editar</button></td></tr>`).join("");
   $("#conteudo").innerHTML = `<div class="top"><h2>Petshops e Veterinários</h2>
     <div><button onclick="modalParceiro()">+ Novo parceiro</button></div></div>
-    <div class="card"><table><tr><th>Nome</th><th>Tipo</th><th>Ofertas</th><th>Situação</th><th></th></tr>${linhas || "<tr><td colspan=5>Nenhum parceiro ainda.</td></tr>"}</table></div>`;
+    <div class="card"><div id="mapaTodos" class="mapa" style="height:320px;margin:0"></div></div>
+    <div class="card"><table><tr><th>Nome</th><th>Tipo</th><th>Cidade</th><th>Ofertas</th><th>Situação</th><th></th></tr>${linhas || "<tr><td colspan=6>Nenhum parceiro ainda.</td></tr>"}</table></div>`;
+  const m = L.map("mapaTodos").setView([-25.4447, -49.1925], 11);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(m);
+  const pontos = [];
+  data.filter((p) => p.lat && p.lng).forEach((p) => {
+    L.marker([p.lat, p.lng]).addTo(m).bindPopup("<b>" + esc(p.nome) + "</b><br>" + esc(p.endereco));
+    pontos.push([p.lat, p.lng]);
+  });
+  if (pontos.length) m.fitBounds(pontos, { padding: [30, 30], maxZoom: 14 });
 }
 function linhaOferta(o = {}){
   return `<div class="oferta">
@@ -223,10 +236,13 @@ function modalParceiro(id){
     <label>Tipo</label><select id="pTipo"><option value="petshop">🏪 Petshop</option><option value="veterinario">🩺 Veterinário / Clínica</option></select>
     <label>Nome</label><input id="pNome" value="${esc(p.nome)}">
     <label>Descrição (ex: Clínico geral · Vacinas · Felinos)</label><input id="pDesc" value="${esc(p.descricao)}">
-    <label>Endereço</label><input id="pEnd" value="${esc(p.endereco)}">
-    <div class="lin"><div><label>Latitude</label><input id="pLat" value="${p.lat ?? ""}" placeholder="-25.4447"></div>
-    <div><label>Longitude</label><input id="pLng" value="${p.lng ?? ""}" placeholder="-49.1925"></div></div>
-    <div class="mini">Dica: no Google Maps, clique com o botão direito no local e copie os números.</div>
+    <label>Endereço (rua, número, bairro, cidade)</label>
+    <div class="lin"><input id="pEnd" value="${esc(p.endereco)}" placeholder="Rua X, 100 - Centro, Pinhais">
+      <button style="flex:0 0 auto" onclick="buscarEndereco()">📍 Achar no mapa</button></div>
+    <label>Cidade</label><input id="pCidade" value="${esc(p.cidade)}" placeholder="Pinhais">
+    <div id="mapaParceiro" class="mapa"></div>
+    <div class="mini">Clique no mapa (ou arraste o alfinete) para acertar o local exato.</div>
+    <input type="hidden" id="pLat" value="${p.lat ?? ""}"><input type="hidden" id="pLng" value="${p.lng ?? ""}">
     <label>WhatsApp (com 55 + DDD, só números)</label><input id="pZap" value="${esc(p.whatsapp)}" placeholder="5541999999999">
     <div class="lin" style="margin-top:10px">
       <label><input type="checkbox" id="p24" style="width:auto" ${p.atende_24h ? "checked" : ""}> Atende 24h</label>
@@ -239,6 +255,37 @@ function modalParceiro(id){
       <button class="o" onclick="fecharModal()">Cancelar</button>
       <button class="v" onclick="salvarParceiro(${id ? `'${id}'` : "null"})">Salvar</button></div>`);
   $("#pTipo").value = p.tipo || "petshop";
+  // Mapa do parceiro
+  const ini = p.lat && p.lng ? [p.lat, p.lng] : [-25.4447, -49.1925];
+  mapaP = L.map("mapaParceiro").setView(ini, p.lat ? 16 : 12);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(mapaP);
+  pino = null;
+  if (p.lat && p.lng) colocarPino(p.lat, p.lng);
+  mapaP.on("click", (e) => colocarPino(e.latlng.lat, e.latlng.lng));
+  setTimeout(() => mapaP.invalidateSize(), 200);
+}
+let mapaP = null, pino = null;
+function colocarPino(lat, lng){
+  $("#pLat").value = lat.toFixed(6); $("#pLng").value = lng.toFixed(6);
+  if (pino) pino.setLatLng([lat, lng]);
+  else {
+    pino = L.marker([lat, lng], { draggable: true }).addTo(mapaP);
+    pino.on("dragend", () => { const c = pino.getLatLng(); colocarPino(c.lat, c.lng); });
+  }
+}
+async function buscarEndereco(){
+  const q = $("#pEnd").value.trim();
+  if (!q) return avisar("Escreva o endereço.");
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&countrycodes=br&q=" + encodeURIComponent(q));
+    const j = await r.json();
+    if (!j.length) return avisar("Não achei esse endereço. Tente com bairro e cidade, ou clique no mapa.");
+    const a = j[0];
+    colocarPino(Number(a.lat), Number(a.lon));
+    mapaP.setView([a.lat, a.lon], 17);
+    const ad = a.address || {};
+    if (!$("#pCidade").value) $("#pCidade").value = ad.city || ad.town || ad.municipality || ad.village || "";
+  } catch (e) { avisar("Falha ao buscar o endereço."); }
 }
 async function salvarParceiro(id){
   const num = (v) => v === "" ? null : Number(String(v).replace(",", "."));
@@ -252,7 +299,8 @@ async function salvarParceiro(id){
   })).filter((o) => o.titulo);
   const dados = {
     tipo: $("#pTipo").value, nome: $("#pNome").value.trim(), descricao: $("#pDesc").value,
-    endereco: $("#pEnd").value, lat: num($("#pLat").value), lng: num($("#pLng").value),
+    endereco: $("#pEnd").value, cidade: $("#pCidade").value.trim(),
+    lat: num($("#pLat").value), lng: num($("#pLng").value),
     whatsapp: $("#pZap").value.replace(/\D/g, ""), atende_24h: $("#p24").checked,
     domiciliar: $("#pDom").checked, ativo: $("#pAtivo").checked, ofertas,
   };
