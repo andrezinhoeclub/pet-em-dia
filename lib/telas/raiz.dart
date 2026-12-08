@@ -37,6 +37,7 @@ class _RaizState extends State<Raiz> with WidgetsBindingObserver {
     });
     WidgetsBinding.instance.addObserver(this);
     // Renovação do Plus pela Google: confere as assinaturas ao abrir o app.
+    Notificacoes.contarNaoLidos();
     Compras.iniciar();
     Compras.restaurar();
     Notificacoes.temPermissao().then((ok) {
@@ -62,6 +63,7 @@ class _RaizState extends State<Raiz> with WidgetsBindingObserver {
     if (s != AppLifecycleState.resumed) return;
     if (_temPermissao == true) Notificacoes.sincronizar();
     _conferirPlano();
+    Notificacoes.contarNaoLidos();
   }
 
   @override

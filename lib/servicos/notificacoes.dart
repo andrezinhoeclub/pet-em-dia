@@ -21,6 +21,10 @@ class Notificacoes {
 
   /// Aba que um aviso tocado quer abrir (4 = Parceiros).
   static final abaPedida = ValueNotifier<int?>(null);
+
+  /// Bolinha vermelha do sininho.
+  static final naoLidos = ValueNotifier<int>(0);
+  static Future<void> contarNaoLidos() async => naoLidos.value = await repo.avisosNaoLidos();
   static final _local = FlutterLocalNotificationsPlugin();
   static const _canal = AndroidNotificationDetails(
     'avisos_pet',
@@ -63,6 +67,7 @@ class Notificacoes {
     FirebaseMessaging.instance.getInitialMessage().then(abrir);
     FirebaseMessaging.onMessage.listen((msg) {
       sincronizar();
+      Future.delayed(const Duration(seconds: 2), contarNaoLidos);
       final n = msg.notification;
       if (n != null) {
         _local.show(

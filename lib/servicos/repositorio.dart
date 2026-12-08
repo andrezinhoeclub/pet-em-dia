@@ -510,6 +510,24 @@ class Repositorio {
   bool get guiaFechado => _prefs.getBool('guia_fechado') ?? false;
   Future<void> fecharGuia() => _prefs.setBool('guia_fechado', true);
 
+  /// Histórico de avisos (sininho). "Pet achado" vem para todos; o resto só no Plus.
+  Future<Map<String, dynamic>> meusAvisos() async =>
+      Map<String, dynamic>.from(await _sb.rpc('meus_avisos') as Map);
+
+  Future<int> avisosNaoLidos() async {
+    try {
+      return (await _sb.rpc('avisos_nao_lidos') as num).toInt();
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<void> marcarAvisosLidos() async {
+    try {
+      await _sb.rpc('marcar_avisos_lidos');
+    } catch (_) {}
+  }
+
   /// Meus cupons (para saber o que já peguei e o que já usei).
   Stream<List<Map<String, dynamic>>> meusCupons() =>
       _observar('cupons', campo: 'user_id', valor: uid, chave: const ['codigo']);

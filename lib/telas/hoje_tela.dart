@@ -8,6 +8,8 @@ import '../models/vacina.dart';
 import '../servicos/repositorio.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import '../servicos/notificacoes.dart';
+import 'avisos_tela.dart';
 import 'configuracoes_tela.dart';
 import 'qr_perdido_tela.dart';
 
@@ -27,6 +29,20 @@ class HojeTela extends StatelessWidget {
           Text('Pet em Dia'),
         ]),
         actions: [
+          ValueListenableBuilder<int>(
+            valueListenable: Notificacoes.naoLidos,
+            builder: (context, n, _) => IconButton(
+              tooltip: 'Avisos',
+              onPressed: () =>
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const AvisosTela())),
+              icon: Badge(
+                isLabelVisible: n > 0,
+                label: Text(n > 9 ? '9+' : '$n'),
+                backgroundColor: const Color(0xFFE53935),
+                child: const Icon(Icons.notifications_rounded, size: 30),
+              ),
+            ),
+          ),
           IconButton(
             tooltip: 'Configurações',
             icon: const Icon(Icons.settings, size: 28),
