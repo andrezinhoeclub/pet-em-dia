@@ -6,7 +6,7 @@
 /// Use a chave PÚBLICA ("anon" / "publishable"). Ela é feita para ficar
 /// dentro do app. NUNCA coloque aqui a "service_role" / "secret".
 const supabaseUrl = 'https://zhntqdaffqjxxsugbxpy.supabase.co';
-const supabaseChavePublica = 'SUA-CHAVE-PUBLICA';
+const supabaseChavePublica = 'sb_publishable_iBeMdU3hsikJ5wrg1x1G-A_30yBpCe7';
 
 /// Página que abre quando alguém escaneia o QR da plaquinha
 /// (fica no GitHub Pages, pasta docs/ do repositório).
