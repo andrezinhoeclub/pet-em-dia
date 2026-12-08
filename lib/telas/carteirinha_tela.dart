@@ -49,6 +49,28 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
               const SizedBox(height: 8),
             ],
             const SizedBox(height: 8),
+            if (pet.carteirinhaFotos.isNotEmpty) ...[
+              const Text('📄 Carteirinha de papel',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 130,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final url in pet.carteirinhaFotos)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: GestureDetector(
+                        onTap: () => _verFoto(url),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.network(url, width: 100, height: 130, fit: BoxFit.cover),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+              const SizedBox(height: 12),
+            ],
             BotaoGrande('Ler carteirinha de papel (foto ou celular)',
                 icone: Icons.photo_camera,
                 cor: Cores.verde,
@@ -199,6 +221,10 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
     final x = await ImagePicker().pickImage(source: origem, maxWidth: 2000, imageQuality: 90);
     if (x == null) return;
     setState(() => _lendo = true);
+    // Guarda a foto da carteirinha (aparece aqui e vai junto no PDF).
+    repo.adicionarFotoCarteirinha(pet.id, File(x.path)).catchError((_) {
+      if (mounted) avisar(context, 'Não deu para guardar a foto da carteirinha (sem internet?).', erro: true);
+    });
     List<Vacina> achadas = [];
     String? erroLeitura;
     try {
@@ -292,6 +318,40 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
     Notificacoes.sincronizar();
     if (mounted) avisar(context, '${escolhidas.length} vacinas salvas. ✅');
   }
+
+  void _verFoto(String url) => showDialog(
+        context: context,
+        builder: (ctx) => Dialog(
+          insetPadding: const EdgeInsets.all(12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: InteractiveViewer(child: Image.network(url))),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(children: [
+                Expanded(
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.delete_outline, color: Cores.vermelho),
+                    label: const Text('Remover foto', style: TextStyle(color: Cores.vermelho, fontSize: 16)),
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      try {
+                        await repo.removerFotoCarteirinha(pet.id, url);
+                      } catch (_) {
+                        if (mounted) avisar(context, 'Não deu para remover. Confira a internet.', erro: true);
+                      }
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: FilledButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Fechar', style: TextStyle(fontSize: 16))),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      );
 
   bool _mesmaVacina(String lida, String app) {
     const multiplasCao = {'V8', 'V10'};

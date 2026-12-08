@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pet em Dia · Administrador</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--verde:#0B3D2E;--laranja:#FF7A00;--cinza:#F2F2F2;--ok:#2E7D32;--verm:#E53935;--amar:#FFC107}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Nunito",system-ui,sans-serif;background:var(--cinza);color:#1b1b1b}
+#login{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--verde);color:#fff;gap:16px;text-align:center;padding:20px}
+#login h1{margin:0;font-size:34px}
+.app{display:none;min-height:100vh}
+.side{width:240px;background:var(--verde);color:#fff;padding:22px 14px;position:fixed;top:0;bottom:0;left:0}
+.side .logo{font-weight:900;font-size:20px;margin-bottom:24px}
+.side .logo small{background:var(--laranja);border-radius:8px;padding:2px 6px;font-size:12px;margin-left:6px}
+.it{padding:13px 14px;border-radius:12px;margin-bottom:6px;font-weight:700;cursor:pointer;opacity:.85}
+.it:hover{opacity:1;background:rgba(255,255,255,.08)}
+.it.on{background:var(--laranja);opacity:1}
+.sair{position:absolute;bottom:20px;left:14px;right:14px;opacity:.7;font-size:14px}
+main{margin-left:240px;padding:26px;max-width:1200px}
+h2{color:var(--verde);margin:0 0 16px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+.k{background:#fff;border-radius:16px;padding:16px}.k b{display:block;font-size:30px;color:var(--verde)}.k span{color:#666;font-size:14px}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;color:#666;padding:10px;border-bottom:2px solid #eee}
+td{padding:10px;border-bottom:1px solid #f0f0f0;vertical-align:middle}
+.tag{padding:3px 10px;border-radius:20px;font-size:13px;font-weight:800;white-space:nowrap}
+.plus{background:#fff3e6;color:#b55400}.gr{background:#eee;color:#555}.vet{background:#e6f3ec;color:#1d6b3b}
+button,.btn{background:var(--laranja);color:#fff;border:0;border-radius:12px;padding:9px 14px;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit}
+button.v{background:var(--verde)}button.o{background:#fff;color:var(--verde);border:2px solid var(--verde)}
+button.r{background:#fff;color:var(--verm);border:2px solid var(--verm)}
+button.grande{font-size:20px;padding:18px 28px;border-radius:18px}
+input,select,textarea{font-family:inherit;font-size:15px;padding:10px 12px;border:1px solid #ddd;border-radius:10px;width:100%}
+.busca{max-width:380px;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.fundo{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:9}
+.modal{background:#fff;border-radius:20px;padding:22px;width:520px;max-height:90vh;overflow:auto}
+.modal h3{color:var(--verde);margin:0 0 10px}
+.op{border:2px solid #ddd;border-radius:12px;padding:10px 12px;margin:6px 0;font-weight:700;cursor:pointer}
+.op.sel{border-color:var(--laranja);background:#fff3e6}
+.lin{display:flex;gap:10px}.lin>*{flex:1}
+label{display:block;font-size:13px;color:#666;margin:10px 0 4px;font-weight:700}
+.mini{font-size:13px;color:#777}
+.oferta{border:1px dashed #ccc;border-radius:12px;padding:10px;margin:8px 0}
+#aviso{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--verde);color:#fff;padding:12px 20px;border-radius:12px;display:none;z-index:10}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div style="font-size:70px">🐾</div>
+  <h1>Pet em Dia · Administrador</h1>
+  <p id="msgLogin">Entre com o seu Google de administrador.</p>
+  <button class="grande" onclick="entrar()">Entrar com Google</button>
+</div>
+
+<div class="app" id="app">
+  <div class="side">
+    <div class="logo">🐾 Pet em Dia<small>ADMIN</small></div>
+    <div class="it on" data-p="resumo">📊 Resumo</div>
+    <div class="it" data-p="usuarios">👥 Usuários e Plus</div>
+    <div class="it" data-p="parceiros">🏪 Petshops e Veterinários</div>
+    <div class="it" data-p="cupons">🏷️ Cupons</div>
+    <div class="it" data-p="pets">🐶 Pets cadastrados</div>
+    <div class="it sair" onclick="sair()">↩ Sair</div>
+  </div>
+  <main id="conteudo"></main>
+</div>
+
+<div class="fundo" id="fundo"><div class="modal" id="modal"></div></div>
+<div id="aviso"></div>
+
+<script>
+// Endereço e chave PÚBLICA do Supabase (nunca a secret).
+const sb = supabase.createClient(
+  "https://zhntqdaffqjxxsugbxpy.supabase.co",
+  "sb_publishable_iBeMdU3hsikJ5wrg1x1G-A_30yBpCe7"
+);
+const $ = (s) => document.querySelector(s);
+const fmt = (d) => d ? new Date(d).toLocaleDateString("pt-BR") : "—";
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function avisar(t){ const a=$("#aviso"); a.textContent=t; a.style.display="block"; setTimeout(()=>a.style.display="none",3000); }
+function abrirModal(html){ $("#modal").innerHTML=html; $("#fundo").style.display="flex"; }
+function fecharModal(){ $("#fundo").style.display="none"; }
+$("#fundo").onclick=(e)=>{ if(e.target.id==="fundo") fecharModal(); };
+
+async function entrar(){
+  await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+}
+async function sair(){ await sb.auth.signOut(); location.reload(); }
+
+let iniciado = false;
+async function iniciar(){
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session || iniciado) return;
+  const { data: admin } = await sb.rpc("eh_admin");
+  if (!admin) {
+    $("#msgLogin").innerHTML = "O e-mail <b>" + esc(session.user.email) + "</b> não é administrador.<br>Cadastre ele na tabela <b>admins</b> do Supabase.";
+    return;
+  }
+  iniciado = true;
+  $("#login").style.display = "none";
+  $("#app").style.display = "block";
+  document.querySelectorAll(".it[data-p]").forEach((el) => el.onclick = () => abrir(el.dataset.p));
+  abrir("resumo");
+}
+
+function abrir(p){
+  document.querySelectorAll(".it[data-p]").forEach((el) => el.classList.toggle("on", el.dataset.p === p));
+  ({ resumo, usuarios, parceiros, cupons, pets })[p]();
+}
+
+// ---------------- RESUMO ----------------
+async function resumo(){
+  const { data: r, error } = await sb.rpc("admin_resumo");
+  if (error) return $("#conteudo").innerHTML = "<p>Erro: " + esc(error.message) + "</p>";
+  $("#conteudo").innerHTML = `<h2>Resumo</h2>
+  <div class="kpis">
+    <div class="k"><b>${r.usuarios}</b><span>Usuários</span></div>
+    <div class="k"><b>${r.plus}</b><span>Com Plus ativo</span></div>
+    <div class="k"><b>${r.cortesia}</b><span>Plus cortesia / teste</span></div>
+    <div class="k"><b>${r.pets}</b><span>Pets ativos</span></div>
+    <div class="k"><b>${r.pets_partiram}</b><span>Pets que partiram / doados</span></div>
+    <div class="k"><b>${r.parceiros}</b><span>Parceiros ativos</span></div>
+    <div class="k"><b>${r.cupons}</b><span>Cupons gerados</span></div>
+    <div class="k"><b>${r.cupons_usados}</b><span>Cupons usados</span></div>
+  </div>`;
+}
+
+// ---------------- USUÁRIOS E PLUS ----------------
+let listaUsuarios = [];
+async function usuarios(){
+  const { data, error } = await sb.rpc("admin_usuarios");
+  if (error) return $("#conteudo").innerHTML = "<p>Erro: " + esc(error.message) + "</p>";
+  listaUsuarios = data;
+  $("#conteudo").innerHTML = `<div class="top"><h2>Usuários e Plus</h2>
+    <input class="busca" placeholder="🔎 Buscar por nome ou e-mail…" oninput="tabelaUsuarios(this.value)"></div>
+    <div class="card"><table id="tabU"></table></div>
+    <p class="mini">O Plus vence sozinho na data marcada. "Sem prazo" = até você tirar. A família de quem tem Plus não ganha Plus junto.</p>`;
+  tabelaUsuarios("");
+}
+function planoAtivo(u){ return u.plano === "plus" && (!u.plano_ate || new Date(u.plano_ate) > new Date()); }
+function tabelaUsuarios(f){
+  f = f.toLowerCase();
+  const linhas = listaUsuarios.filter((u) => (u.nome + " " + u.email).toLowerCase().includes(f)).map((u) => `
+    <tr><td><b>${esc(u.nome) || "—"}</b></td><td>${esc(u.email)}</td><td>${u.pets}</td>
+    <td>${planoAtivo(u) ? '<span class="tag plus">PLUS</span>' : '<span class="tag gr">GRÁTIS</span>'}</td>
+    <td>${planoAtivo(u) ? (u.plano_ate ? fmt(u.plano_ate) : "Sem prazo") : "—"}</td>
+    <td>${esc(u.plano_origem) || "—"}</td>
+    <td>${planoAtivo(u) ? `<button class="o" onclick="modalPlus('${u.id}')">Editar</button>` : `<button onclick="modalPlus('${u.id}')">Dar Plus</button>`}</td></tr>`).join("");
+  $("#tabU").innerHTML = "<tr><th>Nome</th><th>E-mail</th><th>Pets</th><th>Plano</th><th>Plus até</th><th>Origem</th><th></th></tr>" + linhas;
+}
+let escolhaPlus = "1ano";
+function modalPlus(id){
+  const u = listaUsuarios.find((x) => x.id === id);
+  escolhaPlus = "1ano";
+  abrirModal(`<h3>Plus para ${esc(u.nome || u.email)}</h3><div class="mini">${esc(u.email)}</div>
+    <div class="op" data-o="30dias">🎁 Teste de 30 dias</div>
+    <div class="op sel" data-o="1ano">📅 1 ano</div>
+    <div class="op" data-o="sempre">♾️ Sem prazo (cortesia)</div>
+    <div class="op" data-o="data">🗓️ Escolher data: <input type="date" id="dataPlus" style="width:auto;margin-left:8px"></div>
+    <label>Motivo (só você vê)</label><input id="motivoPlus" value="${esc(u.plano_motivo)}">
+    <div class="lin" style="margin-top:16px">
+      ${planoAtivo(u) ? `<button class="r" onclick="salvarPlus('${id}', true)">Tirar Plus</button>` : ""}
+      <button class="o" onclick="fecharModal()">Cancelar</button>
+      <button class="v" onclick="salvarPlus('${id}')">Liberar Plus</button></div>`);
+  document.querySelectorAll(".op").forEach((el) => el.onclick = () => {
+    escolhaPlus = el.dataset.o;
+    document.querySelectorAll(".op").forEach((o) => o.classList.toggle("sel", o === el));
+  });
+}
+async function salvarPlus(id, tirar){
+  let ate = null, origem = "cortesia";
+  const hoje = new Date();
+  if (escolhaPlus === "30dias") { ate = new Date(hoje.getTime() + 30*864e5); origem = "teste"; }
+  if (escolhaPlus === "1ano") { ate = new Date(hoje); ate.setFullYear(ate.getFullYear() + 1); }
+  if (escolhaPlus === "data") {
+    const v = $("#dataPlus").value;
+    if (!v) return avisar("Escolha a data.");
+    ate = new Date(v + "T23:59:59");
+  }
+  const { error } = await sb.rpc("admin_plano", {
+    p_user: id, p_plano: tirar ? "gratis" : "plus",
+    p_ate: ate ? ate.toISOString() : null, p_origem: origem, p_motivo: $("#motivoPlus").value,
+  });
+  if (error) return avisar("Erro: " + error.message);
+  fecharModal(); avisar(tirar ? "Plus removido." : "Plus liberado! ⭐"); usuarios();
+}
+
+// ---------------- PARCEIROS (PETSHOP E VETERINÁRIO) ----------------
+let listaParceiros = [];
+async function parceiros(){
+  const { data, error } = await sb.from("parceiros").select("*").order("nome");
+  if (error) return $("#conteudo").innerHTML = "<p>Erro: " + esc(error.message) + "</p>";
+  listaParceiros = data;
+  const linhas = data.map((p) => `<tr>
+    <td><b>${esc(p.nome)}</b><div class="mini">${esc(p.endereco)}</div></td>
+    <td>${p.tipo === "veterinario" ? '<span class="tag vet">🩺 Veterinário</span>' : '<span class="tag plus">🏪 Petshop</span>'}</td>
+    <td>${(p.ofertas || []).length}</td>
+    <td>${p.ativo ? "✅ Ativo" : "⏸ Pausado"}</td>
+    <td><button class="o" onclick="modalParceiro('${p.id}')">Editar</button></td></tr>`).join("");
+  $("#conteudo").innerHTML = `<div class="top"><h2>Petshops e Veterinários</h2>
+    <div><button onclick="modalParceiro()">+ Novo parceiro</button></div></div>
+    <div class="card"><table><tr><th>Nome</th><th>Tipo</th><th>Ofertas</th><th>Situação</th><th></th></tr>${linhas || "<tr><td colspan=5>Nenhum parceiro ainda.</td></tr>"}</table></div>`;
+}
+function linhaOferta(o = {}){
+  return `<div class="oferta">
+    <div class="lin"><div><label>Oferta</label><input class="o-titulo" value="${esc(o.titulo)}" placeholder="Banho 20% OFF"></div>
+    <div style="max-width:140px"><label>Categoria</label><input class="o-cat" value="${esc(o.categoria)}" placeholder="banho, ração…"></div></div>
+    <div class="lin"><div><label>Preço de (R$)</label><input class="o-de" type="number" step="0.01" value="${o.precoDe ?? ""}"></div>
+    <div><label>Preço por (R$)</label><input class="o-por" type="number" step="0.01" value="${o.precoPor ?? ""}"></div>
+    <div><label>% desconto</label><input class="o-pct" type="number" value="${o.descontoPct ?? ""}"></div></div>
+    <input type="hidden" class="o-id" value="${esc(o.id || ("o" + Math.random().toString(36).slice(2, 8)))}">
+    <button class="r" style="margin-top:8px" onclick="this.parentElement.remove()">Remover oferta</button></div>`;
+}
+function modalParceiro(id){
+  const p = listaParceiros.find((x) => x.id === id) || { tipo: "petshop", ativo: true, ofertas: [] };
+  abrirModal(`<h3>${id ? "Editar parceiro" : "Novo parceiro"}</h3>
+    <label>Tipo</label><select id="pTipo"><option value="petshop">🏪 Petshop</option><option value="veterinario">🩺 Veterinário / Clínica</option></select>
+    <label>Nome</label><input id="pNome" value="${esc(p.nome)}">
+    <label>Descrição (ex: Clínico geral · Vacinas · Felinos)</label><input id="pDesc" value="${esc(p.descricao)}">
+    <label>Endereço</label><input id="pEnd" value="${esc(p.endereco)}">
+    <div class="lin"><div><label>Latitude</label><input id="pLat" value="${p.lat ?? ""}" placeholder="-25.4447"></div>
+    <div><label>Longitude</label><input id="pLng" value="${p.lng ?? ""}" placeholder="-49.1925"></div></div>
+    <div class="mini">Dica: no Google Maps, clique com o botão direito no local e copie os números.</div>
+    <label>WhatsApp (com 55 + DDD, só números)</label><input id="pZap" value="${esc(p.whatsapp)}" placeholder="5541999999999">
+    <div class="lin" style="margin-top:10px">
+      <label><input type="checkbox" id="p24" style="width:auto" ${p.atende_24h ? "checked" : ""}> Atende 24h</label>
+      <label><input type="checkbox" id="pDom" style="width:auto" ${p.domiciliar ? "checked" : ""}> Atende em casa</label>
+      <label><input type="checkbox" id="pAtivo" style="width:auto" ${p.ativo ? "checked" : ""}> Ativo no app</label></div>
+    <h3 style="margin-top:14px">Ofertas / descontos</h3><div id="ofertas">${(p.ofertas || []).map(linhaOferta).join("")}</div>
+    <button class="o" onclick="document.getElementById('ofertas').insertAdjacentHTML('beforeend', linhaOferta())">+ Oferta</button>
+    <div class="lin" style="margin-top:16px">
+      ${id ? `<button class="r" onclick="excluirParceiro('${id}')">Excluir</button>` : ""}
+      <button class="o" onclick="fecharModal()">Cancelar</button>
+      <button class="v" onclick="salvarParceiro(${id ? `'${id}'` : "null"})">Salvar</button></div>`);
+  $("#pTipo").value = p.tipo || "petshop";
+}
+async function salvarParceiro(id){
+  const num = (v) => v === "" ? null : Number(String(v).replace(",", "."));
+  const ofertas = [...document.querySelectorAll(".oferta")].map((el) => ({
+    id: el.querySelector(".o-id").value,
+    titulo: el.querySelector(".o-titulo").value,
+    categoria: el.querySelector(".o-cat").value,
+    precoDe: num(el.querySelector(".o-de").value),
+    precoPor: num(el.querySelector(".o-por").value),
+    descontoPct: num(el.querySelector(".o-pct").value),
+  })).filter((o) => o.titulo);
+  const dados = {
+    tipo: $("#pTipo").value, nome: $("#pNome").value.trim(), descricao: $("#pDesc").value,
+    endereco: $("#pEnd").value, lat: num($("#pLat").value), lng: num($("#pLng").value),
+    whatsapp: $("#pZap").value.replace(/\D/g, ""), atende_24h: $("#p24").checked,
+    domiciliar: $("#pDom").checked, ativo: $("#pAtivo").checked, ofertas,
+  };
+  if (!dados.nome) return avisar("Escreva o nome.");
+  const q = id ? sb.from("parceiros").update(dados).eq("id", id) : sb.from("parceiros").insert(dados);
+  const { error } = await q;
+  if (error) return avisar("Erro: " + error.message);
+  fecharModal(); avisar("Parceiro salvo! ✅"); parceiros();
+}
+async function excluirParceiro(id){
+  if (!confirm("Excluir este parceiro? Os cupons dele também serão apagados.")) return;
+  const { error } = await sb.from("parceiros").delete().eq("id", id);
+  if (error) return avisar("Erro: " + error.message);
+  fecharModal(); avisar("Parceiro excluído."); parceiros();
+}
+
+// ---------------- CUPONS ----------------
+async function cupons(){
+  const { data, error } = await sb.from("cupons").select("*, parceiros(nome)").order("criado_em", { ascending: false }).limit(500);
+  if (error) return $("#conteudo").innerHTML = "<p>Erro: " + esc(error.message) + "</p>";
+  const linhas = data.map((c) => `<tr><td><b>${esc(c.codigo)}</b></td><td>${esc(c.parceiros?.nome)}</td><td>${esc(c.titulo)}</td>
+    <td>${fmt(c.criado_em)}</td><td>${c.usado ? "✅ Usado" : "⏳ Não usado"}</td>
+    <td>${c.usado ? "" : `<button class="o" onclick="usarCupom('${c.codigo}')">Marcar usado</button>`}</td></tr>`).join("");
+  $("#conteudo").innerHTML = `<h2>Cupons</h2><div class="card"><table><tr><th>Código</th><th>Parceiro</th><th>Oferta</th><th>Gerado em</th><th>Situação</th><th></th></tr>${linhas || "<tr><td colspan=6>Nenhum cupom ainda.</td></tr>"}</table></div>
+  <p class="mini">Por enquanto o petshop te avisa quando o cliente usar. Depois o petshop terá o próprio painel para validar.</p>`;
+}
+async function usarCupom(codigo){
+  const { error } = await sb.from("cupons").update({ usado: true }).eq("codigo", codigo);
+  if (error) return avisar("Erro: " + error.message);
+  avisar("Cupom marcado como usado."); cupons();
+}
+
+// ---------------- PETS ----------------
+async function pets(){
+  const { data, error } = await sb.rpc("admin_pets");
+  if (error) return $("#conteudo").innerHTML = "<p>Erro: " + esc(error.message) + "</p>";
+  const st = { ativo: "✅ Ativo", faleceu: "🌈 Faleceu", doado: "🏠 Doado" };
+  const linhas = data.map((p) => `<tr><td><b>${esc(p.nome)}</b></td><td>${p.especie === "gato" ? "🐈 Gato" : "🐕 Cachorro"}</td><td>${esc(p.raca)}</td><td>${esc(p.dono)}</td><td>${st[p.status] || p.status}</td></tr>`).join("");
+  $("#conteudo").innerHTML = `<h2>Pets cadastrados (${data.length})</h2><div class="card"><table><tr><th>Nome</th><th>Espécie</th><th>Raça</th><th>Tutor</th><th>Situação</th></tr>${linhas}</table></div>`;
+}
+
+sb.auth.onAuthStateChange(() => iniciar());
+iniciar();
+</script>
+</body>
+</html>

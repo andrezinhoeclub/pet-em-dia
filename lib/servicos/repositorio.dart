@@ -300,6 +300,23 @@ class Repositorio {
     }
   }
 
+  /// Guarda a foto da carteirinha de papel (aparece na tela e vai no PDF).
+  Future<void> adicionarFotoCarteirinha(String petId, File foto) async {
+    final caminho = '$petId/carteirinha-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await _sb.storage.from('pets').upload(caminho, foto,
+        fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'));
+    final url = _sb.storage.from('pets').getPublicUrl(caminho);
+    final p = await _sb.from('pets').select('carteirinha_fotos').eq('id', petId).single();
+    final lista = [...List<String>.from(p['carteirinha_fotos'] ?? const []), url];
+    await _gravar('pets', 'update', {'carteirinha_fotos': lista}, onde: {'id': petId}, soOnline: true);
+  }
+
+  Future<void> removerFotoCarteirinha(String petId, String url) async {
+    final p = await _sb.from('pets').select('carteirinha_fotos').eq('id', petId).single();
+    final lista = List<String>.from(p['carteirinha_fotos'] ?? const [])..remove(url);
+    await _gravar('pets', 'update', {'carteirinha_fotos': lista}, onde: {'id': petId}, soOnline: true);
+  }
+
   Future<void> atualizarPeso(String petId, double kg) =>
       _gravar('pets', 'update', {'peso_kg': kg}, onde: {'id': petId});
 

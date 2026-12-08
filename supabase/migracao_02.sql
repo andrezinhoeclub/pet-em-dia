@@ -164,3 +164,6 @@ grant execute on function public.admin_plano(uuid, text, timestamptz, text, text
 grant execute on function public.admin_resumo() to authenticated;
 grant execute on function public.admin_pets() to authenticated;
 grant update (nome, telefone, fcm_tokens, whatsapp_lembretes) on public.perfis to authenticated;
+
+-- Fotos da carteirinha de papel
+alter table public.pets add column if not exists carteirinha_fotos text[] not null default '{}';

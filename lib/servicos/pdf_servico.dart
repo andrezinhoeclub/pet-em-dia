@@ -76,6 +76,20 @@ class PdfServico {
             style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
       ],
     ));
+    // Fotos da carteirinha de papel, uma por página.
+    for (final url in pet.carteirinhaFotos) {
+      try {
+        final img = await networkImage(url);
+        doc.addPage(pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(28),
+          build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            _titulo('Carteirinha de papel — ${pet.nome}'),
+            pw.Expanded(child: pw.Center(child: pw.Image(img, fit: pw.BoxFit.contain))),
+          ]),
+        ));
+      } catch (_) {}
+    }
     return doc.save();
   }
 
