@@ -293,6 +293,21 @@ $$;
 grant execute on function public.pet_publico(text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
+-- PERMISSÕES DA API (projetos novos do Supabase não liberam sozinho).
+-- A segurança de verdade continua sendo o RLS acima.
+-- ---------------------------------------------------------------------
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to service_role;
+grant select, insert, update, delete on public.pets, public.vacinas, public.lembretes to authenticated;
+grant select, update on public.membros_pet to authenticated;
+grant select on public.perfis, public.parceiros, public.cupons, public.achados to authenticated;
+grant update (nome, telefone, fcm_tokens, whatsapp_lembretes) on public.perfis to authenticated;
+grant insert on public.convites to authenticated;
+grant execute on function public.entrar_na_familia(text, text) to authenticated;
+grant execute on function public.pegar_cupom(uuid, text) to authenticated;
+grant execute on function public.pet_publico(text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------
 -- FOTOS (Storage): bucket público "pets"
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public)
