@@ -16,7 +16,8 @@ import '../widgets/comuns.dart';
 ///   ofertas: [ { id, titulo, precoDe, precoPor, descontoPct, categoria } ] }
 class DescontosTela extends StatefulWidget {
   final String? filtro; // ex: 'ração' quando vem do botão "Pedir agora"
-  const DescontosTela({super.key, this.filtro});
+  final String tipoInicial; // 'petshop' | 'veterinario'
+  const DescontosTela({super.key, this.filtro, this.tipoInicial = 'petshop'});
   @override
   State<DescontosTela> createState() => _DescontosTelaState();
 }
@@ -26,7 +27,7 @@ class _DescontosTelaState extends State<DescontosTela> {
   static const _pinhais = LatLng(-25.4447, -49.1925);
   LatLng? _eu;
   String? _pegando;
-  String _tipo = 'petshop'; // 'petshop' | 'veterinario'
+  late String _tipo = widget.tipoInicial; // 'petshop' | 'veterinario'
   double? _raioKm = 15; // null = todos
   String _cidade = '';
   final _mapa = MapController();

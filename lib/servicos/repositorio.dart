@@ -311,6 +311,19 @@ class Repositorio {
     await _gravar('pets', 'update', {'carteirinha_fotos': lista}, onde: {'id': petId}, soOnline: true);
   }
 
+  /// Link da carteirinha online (ex: sistema da clínica veterinária).
+  Future<void> adicionarLinkCarteirinha(String petId, String url) async {
+    final p = await _sb.from('pets').select('carteirinha_links').eq('id', petId).single();
+    final lista = [...List<String>.from(p['carteirinha_links'] ?? const []), url];
+    await _gravar('pets', 'update', {'carteirinha_links': lista}, onde: {'id': petId}, soOnline: true);
+  }
+
+  Future<void> removerLinkCarteirinha(String petId, String url) async {
+    final p = await _sb.from('pets').select('carteirinha_links').eq('id', petId).single();
+    final lista = List<String>.from(p['carteirinha_links'] ?? const [])..remove(url);
+    await _gravar('pets', 'update', {'carteirinha_links': lista}, onde: {'id': petId}, soOnline: true);
+  }
+
   Future<void> removerFotoCarteirinha(String petId, String url) async {
     final p = await _sb.from('pets').select('carteirinha_fotos').eq('id', petId).single();
     final lista = List<String>.from(p['carteirinha_fotos'] ?? const [])..remove(url);

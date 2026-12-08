@@ -31,6 +31,7 @@ class Pet {
   final String? qrId;
   final String status; // 'ativo' | 'faleceu' | 'doado'
   final List<String> carteirinhaFotos; // fotos da carteirinha de papel
+  final List<String> carteirinhaLinks; // carteirinha online (site da clínica)
 
   Pet({
     required this.id,
@@ -47,6 +48,7 @@ class Pet {
     this.qrId,
     this.status = 'ativo',
     this.carteirinhaFotos = const [],
+    this.carteirinhaLinks = const [],
   });
 
   bool get ehCachorro => especie == Especie.cachorro;
@@ -96,6 +98,7 @@ class Pet {
       qrId: m['qr_id'],
       status: m['status'] ?? 'ativo',
       carteirinhaFotos: List<String>.from(m['carteirinha_fotos'] ?? const []),
+      carteirinhaLinks: List<String>.from(m['carteirinha_links'] ?? const []),
     );
   }
 }

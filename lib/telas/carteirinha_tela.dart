@@ -9,6 +9,8 @@ import '../logica/doses.dart';
 import '../logica/racas.dart';
 import '../models/pet.dart';
 import '../models/vacina.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../servicos/estado_app.dart';
 import '../servicos/fotos_carteirinha.dart';
 import '../servicos/notificacoes.dart';
@@ -17,6 +19,7 @@ import '../servicos/pdf_servico.dart';
 import '../servicos/repositorio.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import 'descontos_tela.dart';
 import 'plus_tela.dart';
 
 final _fmt = DateFormat('dd/MM/yyyy');
@@ -110,6 +113,32 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
                     ),
                 ]),
               ),
+              const SizedBox(height: 12),
+            ],
+            if (pet.carteirinhaLinks.isNotEmpty) ...[
+              const Text('🔗 Carteirinha online',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              for (final url in pet.carteirinhaLinks)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.open_in_new, color: Cores.verde),
+                    title: Text(Uri.tryParse(url)?.host ?? url,
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                    subtitle: Text(url, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Cores.vermelho),
+                      onPressed: () async {
+                        try {
+                          await repo.removerLinkCarteirinha(pet.id, url);
+                        } catch (_) {
+                          if (mounted) avisar(context, 'Não deu para remover. Confira a internet.', erro: true);
+                        }
+                      },
+                    ),
+                  ),
+                ),
               const SizedBox(height: 12),
             ],
             BotaoGrande('Ler carteirinha de papel (foto ou celular)',
@@ -254,6 +283,25 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
             const SizedBox(height: 6),
             const Text('Pode ser foto da galeria, print ou imagem recebida no WhatsApp.',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Colors.black54)),
+            const SizedBox(height: 10),
+            BotaoGrande('Colar link da carteirinha online',
+                icone: Icons.link,
+                cor: Cores.verde,
+                contorno: true,
+                aoApertar: () {
+                  Navigator.pop(ctx);
+                  _colarLink();
+                }),
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                Navigator.push(context, MaterialPageRoute(
+                    builder: (_) => const DescontosTela(tipoInicial: 'veterinario')));
+              },
+              child: const Text('Não tem carteirinha? Ver veterinários parceiros',
+                  style: TextStyle(fontSize: 16, decoration: TextDecoration.underline)),
+            ),
           ]),
         ),
       ),
@@ -410,6 +458,53 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
           ]),
         ),
       );
+
+  /// Carteirinha online: a clínica manda um link (WhatsApp, e-mail...).
+  Future<void> _colarLink() async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Link da carteirinha online'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Cole o link que a clínica ou o veterinário te mandou.',
+              style: TextStyle(fontSize: 16)),
+          const SizedBox(height: 10),
+          TextField(
+            controller: c,
+            keyboardType: TextInputType.url,
+            style: const TextStyle(fontSize: 17),
+            decoration: const InputDecoration(hintText: 'https://...'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    var url = c.text.trim();
+    if (url.isEmpty) return;
+    if (!url.startsWith('http')) url = 'https://$url';
+    final u = Uri.tryParse(url);
+    if (u == null || u.host.isEmpty || !u.host.contains('.')) {
+      if (mounted) avisar(context, 'Esse link não parece certo. Confira e cole de novo.', erro: true);
+      return;
+    }
+    try {
+      await repo.adicionarLinkCarteirinha(pet.id, url);
+      if (mounted) avisar(context, 'Link salvo! 🔗');
+    } catch (e) {
+      if (mounted) {
+        avisar(context,
+            e.toString().contains('carteirinha_links')
+                ? 'Falta rodar o SQL novo no Supabase.'
+                : 'Não deu para salvar. Confira a internet.',
+            erro: true);
+      }
+    }
+  }
 
   bool _mesmaVacina(String lida, String app) {
     const multiplasCao = {'V8', 'V10'};

@@ -170,3 +170,6 @@ alter table public.pets add column if not exists carteirinha_fotos text[] not nu
 
 -- Cidade do parceiro (busca por cidade no app)
 alter table public.parceiros add column if not exists cidade text;
+
+-- Links da carteirinha online
+alter table public.pets add column if not exists carteirinha_links text[] not null default '{}';

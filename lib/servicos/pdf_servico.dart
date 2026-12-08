@@ -71,6 +71,17 @@ class PdfServico {
         _titulo('Próximas vacinas'),
         _tabela(['Vacina', 'Dose', 'Previsão'],
             [for (final v in proximas) [v.nome, v.dose, _fmt.format(v.dataPrevista!)]]),
+        if (pet.carteirinhaLinks.isNotEmpty) ...[
+          pw.SizedBox(height: 14),
+          _titulo('Carteirinha online'),
+          for (final url in pet.carteirinhaLinks)
+            pw.UrlLink(
+              destination: url,
+              child: pw.Text(url,
+                  style: const pw.TextStyle(
+                      fontSize: 11, color: PdfColors.blue800, decoration: pw.TextDecoration.underline)),
+            ),
+        ],
         pw.SizedBox(height: 20),
         pw.Text(avisoVeterinario,
             style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
