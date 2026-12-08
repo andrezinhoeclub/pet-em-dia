@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'datas.dart';
 
 enum Especie { cachorro, gato }
 
@@ -9,19 +9,16 @@ class MembroFamilia {
 
   MembroFamilia({required this.uid, required this.nome, required this.ordem});
 
-  Map<String, dynamic> toMap() => {'uid': uid, 'nome': nome, 'ordem': ordem};
-
   factory MembroFamilia.fromMap(Map<String, dynamic> m) => MembroFamilia(
-        uid: m['uid'] ?? '',
+        uid: m['user_id'] ?? '',
         nome: m['nome'] ?? '',
-        ordem: (m['ordem'] ?? 99) as int,
+        ordem: (m['ordem'] as num?)?.toInt() ?? 99,
       );
 }
 
 class Pet {
   final String id;
   final String donoUid;
-  final List<String> membros; // uids com acesso (dono + família)
   final List<MembroFamilia> familia; // ordem da cascata de avisos
   final String nome;
   final Especie especie;
@@ -36,7 +33,6 @@ class Pet {
   Pet({
     required this.id,
     required this.donoUid,
-    required this.membros,
     required this.familia,
     required this.nome,
     required this.especie,
@@ -50,6 +46,7 @@ class Pet {
   });
 
   bool get ehCachorro => especie == Especie.cachorro;
+  List<String> get membros => familia.map((f) => f.uid).toList();
 
   /// Idade escrita do jeito que as pessoas falam: "3 anos", "5 meses", "20 dias".
   String get idadeTexto {
@@ -64,40 +61,34 @@ class Pet {
   }
 
   Map<String, dynamic> toMap() => {
-        'donoUid': donoUid,
-        'membros': membros,
-        'familia': familia.map((f) => f.toMap()).toList(),
+        'id': id,
+        'dono_id': donoUid,
         'nome': nome,
         'especie': especie.name,
         'raca': raca,
-        'nascimento': Timestamp.fromDate(nascimento),
-        'pesoKg': pesoKg,
+        'nascimento': gravarData(nascimento),
+        'peso_kg': pesoKg,
         'sexo': sexo,
         'castrado': castrado,
-        'fotoUrl': fotoUrl,
-        'qrId': qrId,
-        'atualizadoEm': FieldValue.serverTimestamp(),
+        'foto_url': fotoUrl,
+        if (qrId != null) 'qr_id': qrId,
       };
 
-  factory Pet.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final m = doc.data() ?? {};
+  factory Pet.fromMap(Map<String, dynamic> m, [List<MembroFamilia> familia = const []]) {
+    final fam = [...familia]..sort((a, b) => a.ordem.compareTo(b.ordem));
     return Pet(
-      id: doc.id,
-      donoUid: m['donoUid'] ?? '',
-      membros: List<String>.from(m['membros'] ?? const []),
-      familia: (m['familia'] as List? ?? [])
-          .map((e) => MembroFamilia.fromMap(Map<String, dynamic>.from(e)))
-          .toList()
-        ..sort((a, b) => a.ordem.compareTo(b.ordem)),
+      id: m['id'] ?? '',
+      donoUid: m['dono_id'] ?? '',
+      familia: fam,
       nome: m['nome'] ?? '',
       especie: m['especie'] == 'gato' ? Especie.gato : Especie.cachorro,
       raca: m['raca'] ?? 'SRD (vira-lata)',
-      nascimento: (m['nascimento'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      pesoKg: (m['pesoKg'] ?? 0).toDouble(),
+      nascimento: lerData(m['nascimento']) ?? DateTime.now(),
+      pesoKg: (m['peso_kg'] as num?)?.toDouble() ?? 0,
       sexo: m['sexo'] ?? 'macho',
       castrado: m['castrado'] ?? false,
-      fotoUrl: m['fotoUrl'],
-      qrId: m['qrId'],
+      fotoUrl: m['foto_url'],
+      qrId: m['qr_id'],
     );
   }
 }

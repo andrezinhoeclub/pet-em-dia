@@ -1,13 +1,16 @@
 /// ============================================================
 /// CONFIGURAÇÕES DO PET EM DIA — troque aqui, num lugar só.
-/// (Nada de senha ou chave secreta neste arquivo!)
 /// ============================================================
 
-/// ID do projeto Firebase (aparece no console do Firebase).
-const projetoFirebase = 'SEU-PROJETO';
+/// Supabase → Project Settings → API.
+/// Use a chave PÚBLICA ("anon" / "publishable"). Ela é feita para ficar
+/// dentro do app. NUNCA coloque aqui a "service_role" / "secret".
+const supabaseUrl = 'https://SEU-PROJETO.supabase.co';
+const supabaseChavePublica = 'SUA-CHAVE-PUBLICA';
 
-/// Página que abre quando alguém escaneia o QR da plaquinha.
-const urlBaseQr = 'https://$projetoFirebase.web.app/achei';
+/// Página que abre quando alguém escaneia o QR da plaquinha
+/// (fica no GitHub Pages, pasta docs/ do repositório).
+const urlBaseQr = 'https://andrezinhoeclub.github.io/pet-em-dia/achei';
 String urlDoQr(String qrId) => '$urlBaseQr?p=$qrId';
 
 /// WhatsApp comercial do Pet em Dia (só números, com 55 + DDD).

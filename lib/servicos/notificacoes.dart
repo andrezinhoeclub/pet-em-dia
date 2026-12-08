@@ -1,7 +1,5 @@
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -10,8 +8,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/lembrete.dart';
-import '../models/pet.dart';
-import '../models/vacina.dart';
+import 'repositorio.dart';
 
 /// Avisos do Pet em Dia.
 /// 1) Alarme LOCAL: agendado no próprio celular, toca mesmo sem internet.
@@ -19,6 +16,8 @@ import '../models/vacina.dart';
 /// 2) PUSH (Firebase): usado para a cascata da família ("ninguém deu o
 ///    remédio") e para "alguém achou seu pet". Quem envia é a Cloud Function.
 class Notificacoes {
+  /// Fica true quando o Firebase (só para push) está configurado.
+  static bool pushAtivo = false;
   static final _local = FlutterLocalNotificationsPlugin();
   static const _canal = AndroidNotificationDetails(
     'avisos_pet',
@@ -52,6 +51,7 @@ class Notificacoes {
     ));
 
     // Push que chega com o app aberto: mostra como aviso local.
+    if (!pushAtivo) return;
     FirebaseMessaging.onMessage.listen((msg) {
       final n = msg.notification;
       if (n != null) {
@@ -63,54 +63,56 @@ class Notificacoes {
 
   /// Já tem permissão?
   static Future<bool> temPermissao() async {
-    final s = await FirebaseMessaging.instance.getNotificationSettings();
-    return s.authorizationStatus == AuthorizationStatus.authorized ||
-        s.authorizationStatus == AuthorizationStatus.provisional;
+    if (Platform.isAndroid) {
+      final android = _local.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      return await android?.areNotificationsEnabled() ?? false;
+    }
+    if (pushAtivo) {
+      final s = await FirebaseMessaging.instance.getNotificationSettings();
+      return s.authorizationStatus == AuthorizationStatus.authorized;
+    }
+    final ios = _local.resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin>();
+    final p = await ios?.checkPermissions();
+    return p?.isEnabled ?? false;
   }
 
   /// Pede permissão (tela "Ativar avisos do Thor").
   static Future<bool> pedirPermissao() async {
-    final s = await FirebaseMessaging.instance
-        .requestPermission(alert: true, badge: true, sound: true);
+    var ok = false;
     if (Platform.isAndroid) {
       final android = _local.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
-      await android?.requestNotificationsPermission();
+      ok = await android?.requestNotificationsPermission() ?? false;
       await android?.requestExactAlarmsPermission();
+    } else {
+      final ios = _local.resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin>();
+      ok = await ios?.requestPermissions(alert: true, badge: true, sound: true) ?? false;
     }
-    final ok = s.authorizationStatus == AuthorizationStatus.authorized ||
-        s.authorizationStatus == AuthorizationStatus.provisional;
     if (ok) await salvarToken();
     return ok;
   }
 
-  /// Guarda o "endereço" do celular para a Cloud Function mandar push.
+  /// Guarda o "endereço" do celular para o servidor mandar push.
   static Future<void> salvarToken() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    final token = await FirebaseMessaging.instance.getToken();
-    if (token == null) return;
-    await FirebaseFirestore.instance.collection('usuarios').doc(uid).set({
-      'fcmTokens': FieldValue.arrayUnion([token]),
-    }, SetOptions(merge: true));
+    if (!pushAtivo) return;
+    try {
+      await FirebaseMessaging.instance.requestPermission();
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) await repo.salvarTokenPush(token);
+    } catch (_) {}
   }
 
   /// Refaz todos os alarmes locais a partir dos dados (também offline,
-  /// porque o Firestore lê da cópia guardada no celular).
+  /// porque os dados ficam guardados no celular).
   static Future<void> sincronizar() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    final db = FirebaseFirestore.instance;
-
+    final dados = await repo.dadosParaAlarmes();
     await _local.cancelAll();
-    final pets = await db.collection('pets').where('membros', arrayContains: uid).get();
 
-    for (final doc in pets.docs) {
-      final pet = Pet.fromDoc(doc);
-      final vac = await doc.reference.collection('vacinas').get();
-      final lem = await doc.reference.collection('lembretes').get();
-
-      for (final v in vac.docs.map(Vacina.fromDoc)) {
+    for (final (pet, vacinas, lembretes) in dados) {
+      for (final v in vacinas) {
         if (v.dataAplicada != null || v.dataPrevista == null) continue;
         await _agendarEvento(
           chave: 'vac-${pet.id}-${v.id}',
@@ -120,7 +122,7 @@ class Notificacoes {
         );
       }
 
-      for (final l in lem.docs.map(Lembrete.fromDoc)) {
+      for (final l in lembretes) {
         switch (l.tipo) {
           case TipoLembrete.remedio:
             if (l.horario != null) await _agendarDiario(pet.nome, l);

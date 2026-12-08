@@ -1,48 +1,222 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import '../logica/calendario_vacinas.dart';
+import '../models/datas.dart';
 import '../models/lembrete.dart';
 import '../models/pet.dart';
 import '../models/vacina.dart';
-import 'estado_app.dart';
 
-/// Tudo que lê e grava no Firebase.
-/// O Firestore guarda uma cópia no celular: funciona sem internet e
-/// sincroniza sozinho quando a conexão volta.
+/// Tudo que lê e grava no Supabase.
+///
+/// SEM INTERNET:
+/// - Tudo que já foi visto fica guardado no celular (cache) e aparece na hora.
+/// - O que for cadastrado sem internet entra numa FILA e é enviado sozinho
+///   quando a conexão volta. A tela já mostra a mudança na hora.
 class Repositorio {
-  final _db = FirebaseFirestore.instance;
-  final _fn = FirebaseFunctions.instanceFor(region: 'southamerica-east1');
+  SupabaseClient get _sb => Supabase.instance.client;
+  late SharedPreferences _prefs;
+  final _uuid = const Uuid();
+  final Map<String, _Canal> _canais = {};
+  Timer? _timerFila;
 
-  String get uid => FirebaseAuth.instance.currentUser!.uid;
+  String get uid => _sb.auth.currentUser!.id;
 
-  // ---------------- Usuário ----------------
-  Stream<Map<String, dynamic>> usuario() => _db
-      .collection('usuarios')
-      .doc(uid)
-      .snapshots()
-      .map((s) => s.data() ?? {});
-
-  // ---------------- Pets ----------------
-  Stream<List<Pet>> meusPets() => _db
-      .collection('pets')
-      .where('membros', arrayContains: uid)
-      .snapshots()
-      .map((q) => q.docs.map(Pet.fromDoc).toList()
-        ..sort((a, b) => a.nome.compareTo(b.nome)));
-
-  Stream<Pet?> pet(String id) =>
-      _db.collection('pets').doc(id).snapshots().map((s) => s.exists ? Pet.fromDoc(s) : null);
-
-  Future<int> quantosPets() async {
-    final q = await _db.collection('pets').where('donoUid', isEqualTo: uid).get();
-    return q.size;
+  Future<void> iniciar() async {
+    _prefs = await SharedPreferences.getInstance();
+    _timerFila ??= Timer.periodic(const Duration(seconds: 30), (_) => enviarFila());
+    unawaited(enviarFila());
   }
+
+  /// Ao sair da conta: apaga o cache deste celular.
+  Future<void> limpar() async {
+    for (final c in _canais.values) {
+      await c.sub?.cancel();
+    }
+    _canais.clear();
+    for (final k in _prefs.getKeys().where((k) => k.startsWith('c:') || k == 'fila')) {
+      await _prefs.remove(k);
+    }
+  }
+
+  // =====================================================================
+  // LEITURA (tempo real + cache)
+  // =====================================================================
+  Stream<List<Map<String, dynamic>>> _observar(String tabela,
+      {String? campo, String? valor, List<String> chave = const ['id']}) {
+    final id = '$tabela|${campo ?? ''}|${valor ?? ''}';
+    final canal = _canais.putIfAbsent(id, () => _Canal(tabela, campo, valor, chave));
+    if (!canal.iniciado) {
+      canal.iniciado = true;
+      final salvo = _prefs.getString('c:$id');
+      if (salvo != null) {
+        canal.linhas = (jsonDecode(salvo) as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+      }
+      _conectar(id, canal);
+    }
+    return Stream.multi((saida) {
+      saida.add(canal.linhas);
+      final s = canal.ctrl.stream.listen(saida.add);
+      saida.onCancel = s.cancel;
+    });
+  }
+
+  void _conectar(String id, _Canal canal) {
+    canal.sub?.cancel();
+    final base = _sb.from(canal.tabela).stream(primaryKey: canal.chave);
+    final fonte = canal.campo == null ? base : base.eq(canal.campo!, canal.valor!);
+    canal.sub = fonte.listen(
+      (linhas) => _publicar(id, canal, linhas),
+      onError: (_) {
+        // Sem internet: continua com o cache e tenta de novo em 15 s.
+        Future.delayed(const Duration(seconds: 15), () => _conectar(id, canal));
+      },
+    );
+  }
+
+  void _publicar(String id, _Canal canal, List<Map<String, dynamic>> linhas) {
+    canal.linhas = linhas;
+    _prefs.setString('c:$id', jsonEncode(linhas));
+    canal.ctrl.add(linhas);
+  }
+
+  /// Mostra uma mudança na tela antes de chegar no servidor.
+  void _aplicarLocal(String tabela, String acao, Map<String, dynamic> dados,
+      Map<String, dynamic> onde) {
+    for (final e in _canais.entries.where((e) => e.value.tabela == tabela)) {
+      final c = e.value;
+      bool combina(Map<String, dynamic> l) => onde.entries.every((o) => '${l[o.key]}' == '${o.value}');
+      var linhas = [...c.linhas];
+      switch (acao) {
+        case 'insert':
+          if (c.campo != null && '${dados[c.campo]}' != c.valor) continue;
+          linhas.removeWhere((l) => l['id'] == dados['id']);
+          linhas.add(dados);
+        case 'update':
+          linhas = [for (final l in linhas) combina(l) ? {...l, ...dados} : l];
+        case 'delete':
+          linhas.removeWhere(combina);
+      }
+      _publicar(e.key, c, linhas);
+    }
+  }
+
+  // =====================================================================
+  // GRAVAÇÃO (com fila para quando estiver sem internet)
+  // =====================================================================
+  Future<void> _gravar(String tabela, String acao, dynamic dados,
+      {Map<String, dynamic> onde = const {}, bool soOnline = false}) async {
+    final lista = dados is List ? dados.cast<Map<String, dynamic>>() : [dados as Map<String, dynamic>];
+    try {
+      await _executar(tabela, acao, dados, onde);
+      for (final d in lista) {
+        _aplicarLocal(tabela, acao, d, onde.isEmpty ? {'id': d['id']} : onde);
+      }
+    } on PostgrestException catch (e) {
+      if (e.message.contains('LIMITE_PLANO')) {
+        throw LimitePlano(e.message.replaceAll('LIMITE_PLANO: ', '') +
+            ' Assine o Plus para liberar.');
+      }
+      rethrow;
+    } catch (e) {
+      if (soOnline || e is AuthException || e is StorageException) rethrow;
+      // Sem internet: guarda na fila e já mostra na tela.
+      final fila = _lerFila()..add({'tabela': tabela, 'acao': acao, 'dados': dados, 'onde': onde});
+      await _prefs.setString('fila', jsonEncode(fila));
+      for (final d in lista) {
+        _aplicarLocal(tabela, acao, d, onde.isEmpty ? {'id': d['id']} : onde);
+      }
+    }
+  }
+
+  Future<void> _executar(String tabela, String acao, dynamic dados, Map<String, dynamic> onde) async {
+    switch (acao) {
+      case 'insert':
+        await _sb.from(tabela).insert(dados);
+      case 'update':
+        var q = _sb.from(tabela).update(dados as Map<String, dynamic>);
+        for (final o in onde.entries) {
+          q = q.eq(o.key, o.value);
+        }
+        await q;
+      case 'delete':
+        var q = _sb.from(tabela).delete();
+        for (final o in onde.entries) {
+          q = q.eq(o.key, o.value);
+        }
+        await q;
+    }
+  }
+
+  List<Map<String, dynamic>> _lerFila() {
+    final s = _prefs.getString('fila');
+    if (s == null) return [];
+    return (jsonDecode(s) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  bool _enviando = false;
+
+  /// Envia o que ficou guardado sem internet (roda sozinho a cada 30 s).
+  Future<void> enviarFila() async {
+    if (_enviando || _sb.auth.currentUser == null) return;
+    _enviando = true;
+    try {
+      final fila = _lerFila();
+      while (fila.isNotEmpty) {
+        final op = fila.first;
+        try {
+          await _executar(op['tabela'], op['acao'], op['dados'],
+              Map<String, dynamic>.from(op['onde'] ?? {}));
+        } on PostgrestException {
+          // Recusado pelo servidor (ex: limite do plano): descarta.
+        } catch (_) {
+          break; // ainda sem internet
+        }
+        fila.removeAt(0);
+        await _prefs.setString('fila', jsonEncode(fila));
+      }
+    } finally {
+      _enviando = false;
+    }
+  }
+
+  bool get temPendencias => _lerFila().isNotEmpty;
+
+  // =====================================================================
+  // USUÁRIO
+  // =====================================================================
+  Stream<Map<String, dynamic>> usuario() =>
+      _observar('perfis', campo: 'id', valor: uid).map((l) => l.isEmpty ? {} : l.first);
+
+  Future<void> salvarTokenPush(String token) async {
+    final p = await _sb.from('perfis').select('fcm_tokens').eq('id', uid).maybeSingle();
+    final atuais = List<String>.from(p?['fcm_tokens'] ?? const []);
+    if (atuais.contains(token)) return;
+    await _sb.from('perfis').update({'fcm_tokens': [...atuais, token]}).eq('id', uid);
+  }
+
+  // =====================================================================
+  // PETS
+  // =====================================================================
+  Stream<List<Pet>> meusPets() => _combinar(
+        _observar('pets'),
+        _observar('membros_pet', chave: const ['pet_id', 'user_id']),
+        (pets, membros) => pets
+            .map((p) => Pet.fromMap(p, [
+                  for (final m in membros)
+                    if (m['pet_id'] == p['id']) MembroFamilia.fromMap(m)
+                ]))
+            .toList()
+          ..sort((a, b) => a.nome.compareTo(b.nome)),
+      );
 
   /// Salva o pet novo e já cria o calendário de vacinas.
   Future<String> criarPet({
@@ -56,21 +230,19 @@ class Repositorio {
     required String nomeTutor,
     File? foto,
   }) async {
-    if (!estado.plus && await quantosPets() >= Limites.petsGratis) {
-      throw LimitePlano('No plano grátis dá para cadastrar 1 pet. '
-          'Assine o Plus para pets ilimitados.');
-    }
-
-    final ref = _db.collection('pets').doc();
-    final qrId = _codigoAleatorio(10);
+    final id = _uuid.v4();
     String? fotoUrl;
-    if (foto != null) fotoUrl = await _subirFoto(ref.id, foto);
-
+    if (foto != null) {
+      try {
+        fotoUrl = await _subirFoto(id, foto);
+      } catch (_) {
+        // Sem internet: salva sem foto (dá para pôr depois).
+      }
+    }
     final pet = Pet(
-      id: ref.id,
+      id: id,
       donoUid: uid,
-      membros: [uid],
-      familia: [MembroFamilia(uid: uid, nome: nomeTutor, ordem: 1)],
+      familia: const [],
       nome: nome.trim(),
       especie: especie,
       raca: raca,
@@ -79,41 +251,36 @@ class Repositorio {
       sexo: sexo,
       castrado: castrado,
       fotoUrl: fotoUrl,
-      qrId: qrId,
+      qrId: _codigoAleatorio(10),
     );
+    await _gravar('pets', 'insert', pet.toMap());
+    // O servidor coloca o dono na família sozinho; aqui só mostramos na hora.
+    _aplicarLocal('membros_pet', 'insert',
+        {'id': '$id-$uid', 'pet_id': id, 'user_id': uid, 'nome': nomeTutor, 'ordem': 1}, {});
 
-    final lote = _db.batch();
-    lote.set(ref, pet.toMap());
-    // Dados públicos mínimos para a página do QR (sem telefone!).
-    lote.set(_db.collection('qr').doc(qrId), {
-      'petId': ref.id,
-      'nome': pet.nome,
-      'fotoUrl': fotoUrl,
-      'especie': especie.name,
-    });
-    for (final d in gerarCalendario(especie: especie, nascimento: nascimento)) {
-      lote.set(ref.collection('vacinas').doc(), d.paraVacina().toMap());
-    }
-    await lote.commit();
-    return ref.id;
+    final vacinas = [
+      for (final d in gerarCalendario(especie: especie, nascimento: nascimento))
+        d.paraVacina().comId(_uuid.v4()).toMap(id)
+    ];
+    await _gravar('vacinas', 'insert', vacinas);
+    return id;
   }
 
   Future<void> atualizarPeso(String petId, double kg) =>
-      _db.collection('pets').doc(petId).update({'pesoKg': kg});
+      _gravar('pets', 'update', {'peso_kg': kg}, onde: {'id': petId});
 
   Future<String> _subirFoto(String petId, File foto) async {
-    final ref = FirebaseStorage.instance.ref('pets/$petId/foto.jpg');
-    await ref.putFile(foto, SettableMetadata(contentType: 'image/jpeg'));
-    return ref.getDownloadURL();
+    final caminho = '$petId/foto.jpg';
+    await _sb.storage.from('pets').upload(caminho, foto,
+        fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'));
+    return _sb.storage.from('pets').getPublicUrl(caminho);
   }
 
-  // ---------------- Vacinas ----------------
-  Stream<List<Vacina>> vacinas(String petId) => _db
-      .collection('pets')
-      .doc(petId)
-      .collection('vacinas')
-      .snapshots()
-      .map((q) => q.docs.map(Vacina.fromDoc).toList()
+  // =====================================================================
+  // VACINAS
+  // =====================================================================
+  Stream<List<Vacina>> vacinas(String petId) =>
+      _observar('vacinas', campo: 'pet_id', valor: petId).map((l) => l.map(Vacina.fromMap).toList()
         ..sort((a, b) {
           final da = a.dataAplicada ?? a.dataPrevista ?? DateTime(2100);
           final db = b.dataAplicada ?? b.dataPrevista ?? DateTime(2100);
@@ -122,136 +289,172 @@ class Repositorio {
 
   /// Marca como aplicada. Se for reforço anual, já agenda o próximo.
   Future<void> marcarAplicada(String petId, Vacina v, DateTime data) async {
-    final col = _db.collection('pets').doc(petId).collection('vacinas');
-    final lote = _db.batch();
-    lote.update(col.doc(v.id), {'dataAplicada': Timestamp.fromDate(data)});
+    await _gravar('vacinas', 'update', {'data_aplicada': gravarData(data)}, onde: {'id': v.id});
     if (v.dose.toLowerCase().contains('reforço')) {
-      lote.set(
-          col.doc(),
-          Vacina(
-            id: '',
-            nome: v.nome,
-            dose: 'Reforço anual',
-            dataPrevista: proximoReforco(data),
-          ).toMap());
+      final proxima = Vacina(
+        id: _uuid.v4(),
+        nome: v.nome,
+        dose: 'Reforço anual',
+        dataPrevista: proximoReforco(data),
+      );
+      await _gravar('vacinas', 'insert', proxima.toMap(petId));
     }
-    await lote.commit();
   }
 
   /// Vacinas vindas da foto da carteirinha (OCR), já conferidas pelo tutor.
   Future<void> importarVacinas(String petId, List<Vacina> lista) async {
-    final col = _db.collection('pets').doc(petId).collection('vacinas');
-    final lote = _db.batch();
-    for (final v in lista) {
-      lote.set(col.doc(), v.toMap());
-    }
-    await lote.commit();
+    if (lista.isEmpty) return;
+    await _gravar('vacinas', 'insert', [for (final v in lista) v.comId(_uuid.v4()).toMap(petId)]);
   }
 
-  // ---------------- Lembretes ----------------
-  Stream<List<Lembrete>> lembretes(String petId) => _db
-      .collection('pets')
-      .doc(petId)
-      .collection('lembretes')
-      .snapshots()
-      .map((q) => q.docs.map(Lembrete.fromDoc).toList());
+  // =====================================================================
+  // LEMBRETES
+  // =====================================================================
+  Stream<List<Lembrete>> lembretes(String petId) =>
+      _observar('lembretes', campo: 'pet_id', valor: petId)
+          .map((l) => l.map(Lembrete.fromMap).toList());
 
   Future<void> salvarLembrete(String petId, Lembrete l) async {
-    final col = _db.collection('pets').doc(petId).collection('lembretes');
-    if (l.id.isEmpty && !estado.plus) {
-      final total = (await col.get()).size;
-      if (total >= Limites.lembretesGratis) {
-        throw LimitePlano('No plano grátis dá para ter 1 lembrete. '
-            'Assine o Plus para lembretes ilimitados e estoque de ração.');
-      }
-    }
-    if (l.id.isEmpty) {
-      await col.add(l.toMap());
+    final novo = l.id.isEmpty;
+    if (novo) {
+      // Novo lembrete: precisa de internet para conferir o limite do plano.
+      await _gravar('lembretes', 'insert', l.toMap(petId)..['id'] = _uuid.v4(), soOnline: true);
     } else {
-      await col.doc(l.id).set(l.toMap());
+      await _gravar('lembretes', 'update', l.toMap(petId)..remove('id'), onde: {'id': l.id});
     }
   }
 
   Future<void> apagarLembrete(String petId, String id) =>
-      _db.collection('pets').doc(petId).collection('lembretes').doc(id).delete();
+      _gravar('lembretes', 'delete', {'id': id}, onde: {'id': id});
 
   /// Botão "Já dei". Para tarefas com intervalo, empurra a próxima data.
   Future<void> jaDei(String petId, Lembrete l, String nomeQuemDeu) async {
     final agora = DateTime.now();
-    final dados = <String, dynamic>{
-      'ultimaConfirmacao': Timestamp.fromDate(agora),
-      'ultimaConfirmacaoPor': nomeQuemDeu,
-    };
-    if (l.intervaloDias != null && l.intervaloDias! > 0) {
-      dados['proximaData'] =
-          Timestamp.fromDate(agora.add(Duration(days: l.intervaloDias!)));
-    }
-    await _db
-        .collection('pets')
-        .doc(petId)
-        .collection('lembretes')
-        .doc(l.id)
-        .update(dados);
+    await _gravar('lembretes', 'update', {
+      'ultima_confirmacao': gravarDataHora(agora),
+      'ultima_confirmacao_por': nomeQuemDeu,
+      if (l.intervaloDias != null && l.intervaloDias! > 0)
+        'proxima_data': gravarData(agora.add(Duration(days: l.intervaloDias!))),
+    }, onde: {'id': l.id});
   }
 
   /// Ração: abriu um pacote novo.
-  Future<void> novoPacote(String petId, Lembrete l) => _db
-      .collection('pets')
-      .doc(petId)
-      .collection('lembretes')
-      .doc(l.id)
-      .update({'inicioPacote': Timestamp.fromDate(DateTime.now())});
+  Future<void> novoPacote(String petId, Lembrete l) =>
+      _gravar('lembretes', 'update', {'inicio_pacote': gravarData(DateTime.now())},
+          onde: {'id': l.id});
 
-  // ---------------- Família ----------------
+  /// Para os alarmes do celular: todos os pets com vacinas e lembretes.
+  Future<List<(Pet, List<Vacina>, List<Lembrete>)>> dadosParaAlarmes() async {
+    final pets = await _buscar('pets');
+    final membros = await _buscar('membros_pet', chave: const ['pet_id', 'user_id']);
+    final saida = <(Pet, List<Vacina>, List<Lembrete>)>[];
+    for (final p in pets) {
+      final pet = Pet.fromMap(p, [
+        for (final m in membros)
+          if (m['pet_id'] == p['id']) MembroFamilia.fromMap(m)
+      ]);
+      final vac = await _buscar('vacinas', campo: 'pet_id', valor: pet.id);
+      final lem = await _buscar('lembretes', campo: 'pet_id', valor: pet.id);
+      saida.add((pet, vac.map(Vacina.fromMap).toList(), lem.map(Lembrete.fromMap).toList()));
+    }
+    return saida;
+  }
+
+  /// Lê direto do servidor; sem internet, usa o que está guardado no celular.
+  Future<List<Map<String, dynamic>>> _buscar(String tabela,
+      {String? campo, String? valor, List<String> chave = const ['id']}) async {
+    final id = '$tabela|${campo ?? ''}|${valor ?? ''}';
+    try {
+      final base = _sb.from(tabela).select();
+      final r = campo == null ? await base : await base.eq(campo, valor!);
+      final canal = _canais.putIfAbsent(id, () => _Canal(tabela, campo, valor, chave));
+      _publicar(id, canal, r);
+      return r;
+    } catch (_) {
+      final salvo = _prefs.getString('c:$id');
+      if (salvo == null) return [];
+      return (jsonDecode(salvo) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+  }
+
+  // =====================================================================
+  // FAMÍLIA
+  // =====================================================================
   /// Gera um código de 6 letras para a família entrar (Plus).
   Future<String> criarConvite(String petId) async {
     final codigo = _codigoAleatorio(6);
-    await _db.collection('convites').doc(codigo).set({
-      'petId': petId,
-      'criadoPor': uid,
-      'criadoEm': FieldValue.serverTimestamp(),
-    });
+    await _sb.from('convites').insert({'codigo': codigo, 'pet_id': petId});
     return codigo;
   }
 
-  /// Quem recebeu o código entra na família (via Cloud Function).
   Future<void> entrarNaFamilia(String codigo, String nome) async {
-    await _fn.httpsCallable('entrarNaFamilia').call({
-      'codigo': codigo.trim().toUpperCase(),
-      'nome': nome,
-    });
+    await _sb.rpc('entrar_na_familia', params: {'p_codigo': codigo, 'p_nome': nome});
   }
 
-  Future<void> salvarOrdemFamilia(String petId, List<MembroFamilia> fam) =>
-      _db.collection('pets').doc(petId).update({
-        'familia': [
-          for (var i = 0; i < fam.length; i++)
-            MembroFamilia(uid: fam[i].uid, nome: fam[i].nome, ordem: i + 1).toMap()
-        ],
-      });
+  Future<void> salvarOrdemFamilia(String petId, List<MembroFamilia> fam) async {
+    for (var i = 0; i < fam.length; i++) {
+      await _gravar('membros_pet', 'update', {'ordem': i + 1},
+          onde: {'pet_id': petId, 'user_id': fam[i].uid});
+    }
+  }
 
-  // ---------------- Parceiros e cupons ----------------
-  Stream<List<Map<String, dynamic>>> parceiros() => _db
-      .collection('parceiros')
-      .where('ativo', isEqualTo: true)
-      .snapshots()
-      .map((q) => q.docs.map((d) => {'id': d.id, ...d.data()}).toList());
+  // =====================================================================
+  // PARCEIROS E CUPONS
+  // =====================================================================
+  Stream<List<Map<String, dynamic>>> parceiros() =>
+      _observar('parceiros').map((l) => l.where((p) => p['ativo'] == true).toList());
 
-  /// Gera cupom PETEMDIA-XXXX na Cloud Function (evita fraude).
+  /// Gera cupom PETEMDIA-XXXX no servidor (evita fraude).
   Future<String> pegarCupom(String parceiroId, String ofertaId) async {
-    final r = await _fn.httpsCallable('pegarCupom').call({
-      'parceiroId': parceiroId,
-      'ofertaId': ofertaId,
-    });
-    return (r.data as Map)['codigo'] as String;
+    final r = await _sb.rpc('pegar_cupom', params: {'p_parceiro': parceiroId, 'p_oferta': ofertaId});
+    return r as String;
   }
 
-  // ---------------- Utilidades ----------------
+  // =====================================================================
   String _codigoAleatorio(int tamanho) {
     const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O/1/I
     final r = Random.secure();
     return List.generate(tamanho, (_) => letras[r.nextInt(letras.length)]).join();
   }
+}
+
+class _Canal {
+  final String tabela;
+  final String? campo;
+  final String? valor;
+  final List<String> chave;
+  final ctrl = StreamController<List<Map<String, dynamic>>>.broadcast();
+  List<Map<String, dynamic>> linhas = [];
+  bool iniciado = false;
+  StreamSubscription? sub;
+  _Canal(this.tabela, this.campo, this.valor, this.chave);
+}
+
+/// Junta duas fontes de dados que mudam (ex: pets + família).
+Stream<R> _combinar<A, B, R>(Stream<A> a, Stream<B> b, R Function(A, B) juntar) {
+  return Stream.multi((saida) {
+    A? ua;
+    B? ub;
+    var temA = false, temB = false;
+    void emitir() {
+      if (temA && temB) saida.add(juntar(ua as A, ub as B));
+    }
+
+    final sa = a.listen((v) {
+      ua = v;
+      temA = true;
+      emitir();
+    });
+    final sb = b.listen((v) {
+      ub = v;
+      temB = true;
+      emitir();
+    });
+    saida.onCancel = () {
+      sa.cancel();
+      sb.cancel();
+    };
+  });
 }
 
 class LimitePlano implements Exception {

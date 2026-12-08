@@ -1,0 +1,8 @@
+project_id = "pet-em-dia"
+
+# Estas duas funções são chamadas sem login (pela agenda e pela página do QR).
+[functions.cascata]
+verify_jwt = false
+
+[functions.avisar-tutor]
+verify_jwt = false

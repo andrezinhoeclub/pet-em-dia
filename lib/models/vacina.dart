@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'datas.dart';
 
 enum StatusVacina { emDia, proxima, atrasada, informar, opcional }
 
@@ -35,27 +35,34 @@ class Vacina {
 
   static DateTime _dia(DateTime d) => DateTime(d.year, d.month, d.day);
 
-  Map<String, dynamic> toMap() => {
+  Map<String, dynamic> toMap(String petId) => {
+        'id': id,
+        'pet_id': petId,
         'nome': nome,
         'dose': dose,
-        'dataPrevista':
-            dataPrevista == null ? null : Timestamp.fromDate(dataPrevista!),
-        'dataAplicada':
-            dataAplicada == null ? null : Timestamp.fromDate(dataAplicada!),
+        'data_prevista': gravarData(dataPrevista),
+        'data_aplicada': gravarData(dataAplicada),
         'opcional': opcional,
         'origem': origem,
       };
 
-  factory Vacina.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final m = doc.data() ?? {};
-    return Vacina(
-      id: doc.id,
-      nome: m['nome'] ?? '',
-      dose: m['dose'] ?? '',
-      dataPrevista: (m['dataPrevista'] as Timestamp?)?.toDate(),
-      dataAplicada: (m['dataAplicada'] as Timestamp?)?.toDate(),
-      opcional: m['opcional'] ?? false,
-      origem: m['origem'] ?? 'calendario',
-    );
-  }
+  factory Vacina.fromMap(Map<String, dynamic> m) => Vacina(
+        id: m['id'] ?? '',
+        nome: m['nome'] ?? '',
+        dose: m['dose'] ?? '',
+        dataPrevista: lerData(m['data_prevista']),
+        dataAplicada: lerData(m['data_aplicada']),
+        opcional: m['opcional'] ?? false,
+        origem: m['origem'] ?? 'calendario',
+      );
+
+  Vacina comId(String novoId) => Vacina(
+        id: novoId,
+        nome: nome,
+        dose: dose,
+        dataPrevista: dataPrevista,
+        dataAplicada: dataAplicada,
+        opcional: opcional,
+        origem: origem,
+      );
 }

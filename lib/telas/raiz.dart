@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/pet.dart';
-import '../servicos/auth_servico.dart';
 import '../servicos/estado_app.dart';
 import '../servicos/notificacoes.dart';
 import '../servicos/repositorio.dart';
@@ -29,7 +28,6 @@ class _RaizState extends State<Raiz> {
   @override
   void initState() {
     super.initState();
-    AuthServico().garantirPerfil('');
     _subUsuario = repo.usuario().listen((u) {
       estado.atualizarUsuario(plus: u['plano'] == 'plus', nome: u['nome'] ?? '');
     });

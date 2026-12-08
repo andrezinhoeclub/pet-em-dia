@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'datas.dart';
 
 enum TipoLembrete { remedio, vermifugo, antipulgas, racao, banho, vacina, outro }
 
@@ -84,38 +84,33 @@ class Lembrete {
     return u.year == h.year && u.month == h.month && u.day == h.day;
   }
 
-  Map<String, dynamic> toMap() => {
+  Map<String, dynamic> toMap(String petId) => {
+        'id': id,
+        'pet_id': petId,
         'tipo': tipo.name,
         'titulo': titulo,
         'horario': horario,
-        'proximaData':
-            proximaData == null ? null : Timestamp.fromDate(proximaData!),
-        'intervaloDias': intervaloDias,
-        'pacoteKg': pacoteKg,
-        'gramasPorDia': gramasPorDia,
-        'inicioPacote':
-            inicioPacote == null ? null : Timestamp.fromDate(inicioPacote!),
-        'ultimaConfirmacao': ultimaConfirmacao == null
-            ? null
-            : Timestamp.fromDate(ultimaConfirmacao!),
-        'ultimaConfirmacaoPor': ultimaConfirmacaoPor,
+        'proxima_data': gravarData(proximaData),
+        'intervalo_dias': intervaloDias,
+        'pacote_kg': pacoteKg,
+        'gramas_por_dia': gramasPorDia,
+        'inicio_pacote': gravarData(inicioPacote),
+        'ultima_confirmacao': gravarDataHora(ultimaConfirmacao),
+        'ultima_confirmacao_por': ultimaConfirmacaoPor,
       };
 
-  factory Lembrete.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final m = doc.data() ?? {};
-    return Lembrete(
-      id: doc.id,
-      tipo: TipoLembrete.values.firstWhere((t) => t.name == m['tipo'],
-          orElse: () => TipoLembrete.outro),
-      titulo: m['titulo'] ?? '',
-      horario: m['horario'],
-      proximaData: (m['proximaData'] as Timestamp?)?.toDate(),
-      intervaloDias: m['intervaloDias'],
-      pacoteKg: (m['pacoteKg'] as num?)?.toDouble(),
-      gramasPorDia: m['gramasPorDia'],
-      inicioPacote: (m['inicioPacote'] as Timestamp?)?.toDate(),
-      ultimaConfirmacao: (m['ultimaConfirmacao'] as Timestamp?)?.toDate(),
-      ultimaConfirmacaoPor: m['ultimaConfirmacaoPor'],
-    );
-  }
+  factory Lembrete.fromMap(Map<String, dynamic> m) => Lembrete(
+        id: m['id'] ?? '',
+        tipo: TipoLembrete.values.firstWhere((t) => t.name == m['tipo'],
+            orElse: () => TipoLembrete.outro),
+        titulo: m['titulo'] ?? '',
+        horario: m['horario'],
+        proximaData: lerData(m['proxima_data']),
+        intervaloDias: (m['intervalo_dias'] as num?)?.toInt(),
+        pacoteKg: (m['pacote_kg'] as num?)?.toDouble(),
+        gramasPorDia: (m['gramas_por_dia'] as num?)?.toInt(),
+        inicioPacote: lerData(m['inicio_pacote']),
+        ultimaConfirmacao: lerData(m['ultima_confirmacao']),
+        ultimaConfirmacaoPor: m['ultima_confirmacao_por'],
+      );
 }

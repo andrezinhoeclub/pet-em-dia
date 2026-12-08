@@ -1,28 +1,36 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'config.dart';
 import 'firebase_options.dart';
 import 'servicos/notificacoes.dart';
+import 'servicos/repositorio.dart';
 import 'tema.dart';
 import 'telas/login_tela.dart';
 import 'telas/raiz.dart';
 
 /// Push que chega com o app FECHADO: o próprio sistema mostra.
 @pragma('vm:entry-point')
-Future<void> _pushEmSegundoPlano(RemoteMessage msg) async {
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-}
+Future<void> _pushEmSegundoPlano(RemoteMessage msg) async {}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  // Obs.: o Firestore já guarda os dados no celular (modo offline) por padrão
-  // no Android e iPhone. Quando a internet volta, sincroniza sozinho.
-  FirebaseMessaging.onBackgroundMessage(_pushEmSegundoPlano);
+  await Supabase.initialize(url: supabaseUrl, anonKey: supabaseChavePublica);
+  await repo.iniciar();
+
+  // Firebase só para o push. Se ainda não estiver configurado, segue sem ele.
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    FirebaseMessaging.onBackgroundMessage(_pushEmSegundoPlano);
+    Notificacoes.pushAtivo = true;
+  } catch (_) {
+    Notificacoes.pushAtivo = false;
+  }
+
   await initializeDateFormatting('pt_BR');
   await Notificacoes.iniciar();
   runApp(const PetEmDiaApp());
@@ -53,13 +61,11 @@ class PetEmDiaApp extends StatelessWidget {
           child: child!,
         );
       },
-      home: StreamBuilder<User?>(
-        stream: FirebaseAuth.instance.authStateChanges(),
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Scaffold(body: Center(child: CircularProgressIndicator()));
-          }
-          return snap.data == null ? const LoginTela() : const Raiz();
+      home: StreamBuilder<AuthState>(
+        stream: Supabase.instance.client.auth.onAuthStateChange,
+        builder: (context, _) {
+          final logado = Supabase.instance.client.auth.currentUser != null;
+          return logado ? const Raiz() : const LoginTela();
         },
       ),
     );

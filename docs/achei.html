@@ -12,8 +12,7 @@
   .foto{width:170px;height:170px;border-radius:50%;object-fit:cover;display:block;margin:10px auto;background:#FFE7D1;font-size:90px;line-height:170px;text-align:center}
   h1{text-align:center;color:#0B3D2E;font-size:28px;margin:10px 0 4px}
   p{text-align:center;font-size:18px}
-  .btn{display:block;width:100%;border:0;border-radius:20px;padding:20px;font-size:20px;font-weight:800;color:#fff;text-align:center;text-decoration:none;margin:12px 0;cursor:pointer}
-  .zap{background:#2E7D32}.lar{background:#FF7A00}
+  .btn{display:block;width:100%;border:0;border-radius:20px;padding:20px;font-size:20px;font-weight:800;color:#fff;text-align:center;text-decoration:none;margin:12px 0;cursor:pointer;background:#FF7A00}
   .card{background:#fff;border-radius:20px;padding:18px;margin-top:18px}
   input,textarea{width:100%;font-size:18px;padding:14px;border-radius:14px;border:1px solid #ddd;margin:6px 0;font-family:inherit}
   small{display:block;text-align:center;color:#777;margin-top:16px}
@@ -27,44 +26,46 @@
   <h1 id="titulo">Obrigado por me achar!</h1>
   <p>Se me achar, me devolve? Avise minha família agora 👇</p>
 
-  <a id="zap" class="btn zap" href="#">💬 Avisar pelo WhatsApp</a>
-
   <div class="card">
-    <p style="margin-top:0"><b>Ou deixe um recado aqui</b></p>
     <input id="nome" placeholder="Seu nome">
     <input id="tel" placeholder="Seu celular (para a família te chamar)" inputmode="tel">
     <textarea id="msg" rows="3" placeholder="Ex: Está comigo na Rua X, perto do mercado"></textarea>
-    <button id="enviar" class="btn lar">Enviar recado</button>
+    <button id="enviar" class="btn">Avisar a família</button>
     <div id="ok" class="ok">Pronto! A família já foi avisada. 💚</div>
   </div>
-  <small>O telefone do tutor fica protegido. Você fala com a família pelo Pet em Dia.</small>
+  <small>O telefone do tutor fica protegido. A família recebe seu recado no app Pet em Dia.</small>
 </main>
 <script>
-  // WhatsApp comercial do Pet em Dia (o robô repassa para o tutor).
-  const WHATSAPP_PET_EM_DIA = "5541999999999";
+  // Endereço e chave PÚBLICA do Supabase (a "anon / publishable key" é feita
+  // para ficar em páginas públicas; NUNCA coloque aqui a service_role/secret).
+  const SUPABASE_URL = "https://SEU-PROJETO.supabase.co";
+  const SUPABASE_ANON = "SUA-CHAVE-PUBLICA";
   const p = new URLSearchParams(location.search).get("p") || "";
+  const h = { apikey: SUPABASE_ANON, Authorization: "Bearer " + SUPABASE_ANON, "Content-Type": "application/json" };
 
-  fetch("/api/pet?p=" + encodeURIComponent(p)).then(r => r.ok ? r.json() : null).then(d => {
-    if (!d) { document.getElementById("titulo").textContent = "Plaquinha não encontrada"; return; }
-    document.getElementById("titulo").textContent = "Oi, eu sou o " + d.nome + "!";
-    document.title = "Achei o " + d.nome + " · Pet em Dia";
-    const f = document.getElementById("foto");
-    if (d.fotoUrl) { const img = document.createElement("img"); img.src = d.fotoUrl; img.className = "foto"; f.replaceWith(img); }
-    else { f.textContent = d.especie === "gato" ? "🐈" : "🐕"; }
-    const texto = "Achei o pet " + d.nome + "! Código " + p;
-    document.getElementById("zap").href = "https://wa.me/" + WHATSAPP_PET_EM_DIA + "?text=" + encodeURIComponent(texto);
-  });
+  fetch(SUPABASE_URL + "/rest/v1/rpc/pet_publico", { method: "POST", headers: h, body: JSON.stringify({ p_qr: p }) })
+    .then(r => r.ok ? r.json() : []).then(lista => {
+      const d = lista[0];
+      if (!d) { document.getElementById("titulo").textContent = "Plaquinha não encontrada"; return; }
+      document.getElementById("titulo").textContent = "Oi, eu sou o " + d.nome + "!";
+      document.title = "Achei o " + d.nome + " · Pet em Dia";
+      const f = document.getElementById("foto");
+      if (d.foto_url) { const img = document.createElement("img"); img.src = d.foto_url; img.className = "foto"; f.replaceWith(img); }
+      else { f.textContent = d.especie === "gato" ? "🐈" : "🐕"; }
+    });
 
   document.getElementById("enviar").onclick = async () => {
-    const corpo = {
-      p,
-      nome: document.getElementById("nome").value,
-      telefone: document.getElementById("tel").value,
-      mensagem: document.getElementById("msg").value || "Achei seu pet!",
-    };
     const b = document.getElementById("enviar");
     b.disabled = true; b.textContent = "Enviando...";
-    const r = await fetch("/api/avisar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    const r = await fetch(SUPABASE_URL + "/functions/v1/avisar-tutor", {
+      method: "POST", headers: h,
+      body: JSON.stringify({
+        p,
+        nome: document.getElementById("nome").value,
+        telefone: document.getElementById("tel").value,
+        mensagem: document.getElementById("msg").value || "Achei seu pet!",
+      }),
+    });
     if (r.ok) { b.style.display = "none"; document.getElementById("ok").style.display = "block"; }
     else { b.disabled = false; b.textContent = "Tentar de novo"; }
   };

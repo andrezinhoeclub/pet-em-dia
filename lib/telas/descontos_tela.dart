@@ -10,7 +10,7 @@ import '../widgets/comuns.dart';
 
 /// TELA 7 — Descontos perto de você (petshops parceiros).
 ///
-/// Cada parceiro no Firestore (coleção "parceiros"):
+/// Cada parceiro no Supabase (tabela "parceiros", ofertas em JSON):
 /// { nome, endereco, lat, lng, ativo: true,
 ///   ofertas: [ { id, titulo, precoDe, precoPor, descontoPct, categoria } ] }
 class DescontosTela extends StatefulWidget {
