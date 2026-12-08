@@ -1,0 +1,24 @@
+{
+  "_explicacao": "Exemplo de petshop parceiro. No Firebase: Firestore > coleção 'parceiros' > Adicionar documento. Os valores abaixo são EXEMPLO: troque pelos dados reais do parceiro.",
+  "nome": "PetShop Pinhais",
+  "endereco": "Rua Exemplo, 100 - Centro, Pinhais/PR",
+  "lat": -25.4447,
+  "lng": -49.1925,
+  "ativo": true,
+  "ofertas": [
+    {
+      "id": "banho",
+      "titulo": "Banho no PetShop Pinhais",
+      "categoria": "banho",
+      "precoDe": 80,
+      "precoPor": 64,
+      "descontoPct": 20
+    },
+    {
+      "id": "golden10",
+      "titulo": "Ração Golden 10kg",
+      "categoria": "ração",
+      "descontoPct": 15
+    }
+  ]
+}

@@ -1,0 +1,306 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+
+import '../logica/calendario_vacinas.dart';
+import '../logica/doses.dart';
+import '../logica/racas.dart';
+import '../models/pet.dart';
+import '../models/vacina.dart';
+import '../servicos/estado_app.dart';
+import '../servicos/notificacoes.dart';
+import '../servicos/ocr_carteirinha.dart';
+import '../servicos/pdf_servico.dart';
+import '../servicos/repositorio.dart';
+import '../tema.dart';
+import '../widgets/comuns.dart';
+import 'plus_tela.dart';
+
+final _fmt = DateFormat('dd/MM/yyyy');
+
+/// TELA 4 — Carteirinha Digital.
+class CarteirinhaTela extends StatefulWidget {
+  final Pet pet;
+  const CarteirinhaTela({super.key, required this.pet});
+  @override
+  State<CarteirinhaTela> createState() => _CarteirinhaTelaState();
+}
+
+class _CarteirinhaTelaState extends State<CarteirinhaTela> {
+  bool _lendo = false;
+  bool _gerandoPdf = false;
+  double _kgPorComprimido = 10;
+
+  Pet get pet => widget.pet;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('Carteirinha do ${pet.nome}')),
+      body: StreamBuilder<List<Vacina>>(
+        stream: repo.vacinas(pet.id),
+        builder: (context, snap) {
+          final vacinas = snap.data ?? [];
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            for (final v in vacinas) ...[
+              _LinhaVacina(v, aoTocar: () => _tocarVacina(v)),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 8),
+            BotaoGrande('Tirar foto da carteirinha de papel',
+                icone: Icons.photo_camera,
+                cor: Cores.verde,
+                carregando: _lendo,
+                aoApertar: () => _lerFoto(vacinas)),
+            const SizedBox(height: 10),
+            BotaoGrande('Enviar pro Hotel / Vet',
+                icone: Icons.picture_as_pdf,
+                carregando: _gerandoPdf,
+                aoApertar: () => _enviarPdf(vacinas)),
+            const SizedBox(height: 18),
+            _cardDoses(),
+            const SizedBox(height: 12),
+            for (final a in avisosDaRaca(pet.raca, pet.pesoKg, pet.ehCachorro))
+              _aviso('⚠️ $a'),
+            _aviso(avisoVeterinario),
+            const SizedBox(height: 20),
+          ]);
+        },
+      ),
+    );
+  }
+
+  Widget _aviso(String t) => Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: const Color(0xFFFFF8E1), borderRadius: BorderRadius.circular(14)),
+        child: Text(t, style: const TextStyle(fontSize: 15, color: Color(0xFF6B5200))),
+      );
+
+  Widget _cardDoses() {
+    final verm = doseVermifugo(pesoKg: pet.pesoKg, kgPorComprimido: _kgPorComprimido);
+    final pulga = faixaAntipulgas(pesoKg: pet.pesoKg, ehCachorro: pet.ehCachorro);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Pelo peso (${pet.pesoKg.toStringAsFixed(1).replaceAll('.', ',')} kg)',
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 10),
+          const Text('🪱 Vermífugo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Row(children: [
+            const Text('Na caixa diz: 1 comprimido a cada ', style: TextStyle(fontSize: 15)),
+            DropdownButton<double>(
+              value: _kgPorComprimido,
+              items: [for (final k in [2.5, 5.0, 10.0, 20.0, 35.0, 40.0])
+                DropdownMenuItem(value: k, child: Text('${k.toString().replaceAll('.0', '').replaceAll('.', ',')} kg'))],
+              onChanged: (v) => setState(() => _kgPorComprimido = v!),
+            ),
+          ]),
+          Text('Dose: ${verm.texto}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          if (verm.alerta != null)
+            Text(verm.alerta!, style: const TextStyle(fontSize: 14, color: Cores.vermelho)),
+          const Divider(height: 26),
+          const Text('🐜 Antipulgas', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(pulga.texto, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          if (pulga.alerta != null)
+            Text(pulga.alerta!, style: const TextStyle(fontSize: 14, color: Cores.vermelho)),
+          const SizedBox(height: 6),
+          TextButton.icon(
+            onPressed: _mudarPeso,
+            icon: const Icon(Icons.monitor_weight),
+            label: const Text('Atualizar peso', style: TextStyle(fontSize: 17)),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _mudarPeso() async {
+    final c = TextEditingController(text: pet.pesoKg.toString().replaceAll('.', ','));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Peso atual (kg)'),
+        content: TextField(
+            controller: c,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: const TextStyle(fontSize: 24)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar')),
+        ],
+      ),
+    );
+    final kg = double.tryParse(c.text.replaceAll(',', '.'));
+    if (ok == true && kg != null && kg > 0) await repo.atualizarPeso(pet.id, kg);
+  }
+
+  /// Tocar numa vacina: marcar como aplicada (ou informar a última dose).
+  Future<void> _tocarVacina(Vacina v) async {
+    if (v.dataAplicada != null) return;
+    final informar = v.dataPrevista == null;
+    final data = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(DateTime.now().year - 5),
+      lastDate: DateTime.now(),
+      helpText: informar
+          ? 'Quando foi a última ${v.nome}?'
+          : 'Em que dia o ${pet.nome} tomou a ${v.nome}?',
+      initialEntryMode: DatePickerEntryMode.input,
+    );
+    if (data == null) return;
+    await repo.marcarAplicada(pet.id, v, data);
+    Notificacoes.sincronizar();
+    if (mounted) avisar(context, '${v.nome} marcada. ✅');
+  }
+
+  /// Foto da carteirinha de papel → OCR → tutor confere → salva.
+  Future<void> _lerFoto(List<Vacina> atuais) async {
+    final x = await ImagePicker()
+        .pickImage(source: ImageSource.camera, maxWidth: 2000, imageQuality: 90);
+    if (x == null) return;
+    setState(() => _lendo = true);
+    List<Vacina> achadas = [];
+    try {
+      achadas = await OcrCarteirinha.ler(File(x.path));
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _lendo = false);
+    if (achadas.isEmpty) {
+      return avisar(context,
+          'Não consegui ler. Tente com mais luz, a carteirinha reta e sem reflexo.',
+          erro: true);
+    }
+    final marcadas = List<bool>.filled(achadas.length, true);
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Achei estas vacinas'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(shrinkWrap: true, children: [
+              const Text('Confira e desmarque o que estiver errado:',
+                  style: TextStyle(fontSize: 15)),
+              for (var i = 0; i < achadas.length; i++)
+                CheckboxListTile(
+                  value: marcadas[i],
+                  onChanged: (v) => setD(() => marcadas[i] = v ?? false),
+                  title: Text(achadas[i].nome, style: const TextStyle(fontSize: 18)),
+                  subtitle: Text(_fmt.format(achadas[i].dataAplicada!)),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar')),
+          ],
+        ),
+      ),
+    );
+    if (confirmar != true) return;
+    final escolhidas = [for (var i = 0; i < achadas.length; i++) if (marcadas[i]) achadas[i]];
+    await repo.importarVacinas(pet.id, escolhidas);
+
+    // Se havia "informe a última dose", usa a data mais recente lida.
+    for (final pendente in atuais.where((v) => v.status() == StatusVacina.informar)) {
+      final mesmas = escolhidas.where((e) => _mesmaVacina(e.nome, pendente.nome)).toList();
+      if (mesmas.isEmpty) continue;
+      final ultima = mesmas.map((e) => e.dataAplicada!).reduce((a, b) => a.isAfter(b) ? a : b);
+      await repo.marcarAplicada(pet.id, pendente, ultima);
+    }
+    Notificacoes.sincronizar();
+    if (mounted) avisar(context, '${escolhidas.length} vacinas salvas. ✅');
+  }
+
+  bool _mesmaVacina(String lida, String app) {
+    const multiplasCao = {'V8', 'V10'};
+    const multiplasGato = {'V3', 'V4', 'V5', 'V3/V4', 'V3/V4/V5'};
+    if (lida == app) return true;
+    if (multiplasCao.contains(lida) && multiplasCao.contains(app)) return true;
+    if (multiplasGato.contains(lida) && multiplasGato.contains(app)) return true;
+    return false;
+  }
+
+  Future<void> _enviarPdf(List<Vacina> vacinas) async {
+    if (!estado.plus) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const PlusTela()));
+      return;
+    }
+    setState(() => _gerandoPdf = true);
+    try {
+      await PdfServico.enviarCarteirinha(pet, vacinas);
+    } finally {
+      if (mounted) setState(() => _gerandoPdf = false);
+    }
+  }
+}
+
+class _LinhaVacina extends StatelessWidget {
+  final Vacina v;
+  final VoidCallback aoTocar;
+  const _LinhaVacina(this.v, {required this.aoTocar});
+
+  @override
+  Widget build(BuildContext context) {
+    final st = v.status();
+    final (cor, simbolo, detalhe) = switch (st) {
+      StatusVacina.emDia when v.dataAplicada != null =>
+        (Cores.verdeOk, '✓', 'Tomou em ${_fmt.format(v.dataAplicada!)}'),
+      StatusVacina.emDia => (Cores.verdeOk, '✓', 'Previsto: ${_fmt.format(v.dataPrevista!)}'),
+      StatusVacina.proxima =>
+        (Cores.amarelo, '!', 'Chegando: ${_fmt.format(v.dataPrevista!)} · toque quando tomar'),
+      StatusVacina.atrasada =>
+        (Cores.vermelho, '!', 'Atrasada desde ${_fmt.format(v.dataPrevista!)} · toque quando tomar'),
+      StatusVacina.informar =>
+        (Cores.amarelo, '?', 'Toque para informar a data da última dose'),
+      StatusVacina.opcional => (Colors.grey, '–', 'O veterinário decide'),
+    };
+    return Material(
+      color: Cores.branco,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: aoTocar,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: cor,
+              child: Text(simbolo,
+                  style: const TextStyle(color: Cores.branco, fontSize: 18, fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Flexible(
+                    child: Text('${v.nome} · ${v.dose}',
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  ),
+                  if (v.opcional) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                          color: const Color(0xFFFFF3E6), borderRadius: BorderRadius.circular(8)),
+                      child: const Text('opcional',
+                          style: TextStyle(fontSize: 12, color: Color(0xFFB55400), fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ]),
+                Text(detalhe, style: const TextStyle(fontSize: 14, color: Colors.black54)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}

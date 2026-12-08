@@ -1,0 +1,16 @@
+{
+  "name": "Pet em Dia",
+  "image": "ghcr.io/cirruslabs/flutter:stable",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "postCreateCommand": "git config --global --add safe.directory '*' && flutter create --org br.com.petemdia --project-name pet_em_dia --platforms android,ios,web . && rm -f test/widget_test.dart && flutter pub get && npm install -g firebase-tools && dart pub global activate flutterfire_cli && (cd functions && npm install)",
+  "remoteEnv": { "PATH": "${containerEnv:PATH}:/root/.pub-cache/bin" },
+  "forwardPorts": [8080],
+  "customizations": {
+    "vscode": {
+      "extensions": ["Dart-Code.flutter", "Dart-Code.dart-code"]
+    }
+  }
+}

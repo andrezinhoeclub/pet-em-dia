@@ -1,0 +1,24 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "cupons",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "uid", "order": "ASCENDING" },
+        { "fieldPath": "parceiroId", "order": "ASCENDING" },
+        { "fieldPath": "ofertaId", "order": "ASCENDING" },
+        { "fieldPath": "usado", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "lembretes",
+      "fieldPath": "tipo",
+      "indexes": [
+        { "order": "ASCENDING", "queryScope": "COLLECTION" },
+        { "order": "ASCENDING", "queryScope": "COLLECTION_GROUP" }
+      ]
+    }
+  ]
+}

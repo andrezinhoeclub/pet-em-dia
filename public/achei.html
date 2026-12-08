@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Achei um pet! · Pet em Dia</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Nunito",system-ui,sans-serif;background:#F2F2F2;color:#1b1b1b}
+  header{background:#0B3D2E;color:#fff;padding:18px;text-align:center;font-weight:800;font-size:20px}
+  main{max-width:480px;margin:0 auto;padding:20px}
+  .foto{width:170px;height:170px;border-radius:50%;object-fit:cover;display:block;margin:10px auto;background:#FFE7D1;font-size:90px;line-height:170px;text-align:center}
+  h1{text-align:center;color:#0B3D2E;font-size:28px;margin:10px 0 4px}
+  p{text-align:center;font-size:18px}
+  .btn{display:block;width:100%;border:0;border-radius:20px;padding:20px;font-size:20px;font-weight:800;color:#fff;text-align:center;text-decoration:none;margin:12px 0;cursor:pointer}
+  .zap{background:#2E7D32}.lar{background:#FF7A00}
+  .card{background:#fff;border-radius:20px;padding:18px;margin-top:18px}
+  input,textarea{width:100%;font-size:18px;padding:14px;border-radius:14px;border:1px solid #ddd;margin:6px 0;font-family:inherit}
+  small{display:block;text-align:center;color:#777;margin-top:16px}
+  .ok{background:#2E7D32;color:#fff;border-radius:16px;padding:16px;text-align:center;font-weight:800;display:none}
+</style>
+</head>
+<body>
+<header>🐾 Pet em Dia</header>
+<main>
+  <div id="foto" class="foto">🐾</div>
+  <h1 id="titulo">Obrigado por me achar!</h1>
+  <p>Se me achar, me devolve? Avise minha família agora 👇</p>
+
+  <a id="zap" class="btn zap" href="#">💬 Avisar pelo WhatsApp</a>
+
+  <div class="card">
+    <p style="margin-top:0"><b>Ou deixe um recado aqui</b></p>
+    <input id="nome" placeholder="Seu nome">
+    <input id="tel" placeholder="Seu celular (para a família te chamar)" inputmode="tel">
+    <textarea id="msg" rows="3" placeholder="Ex: Está comigo na Rua X, perto do mercado"></textarea>
+    <button id="enviar" class="btn lar">Enviar recado</button>
+    <div id="ok" class="ok">Pronto! A família já foi avisada. 💚</div>
+  </div>
+  <small>O telefone do tutor fica protegido. Você fala com a família pelo Pet em Dia.</small>
+</main>
+<script>
+  // WhatsApp comercial do Pet em Dia (o robô repassa para o tutor).
+  const WHATSAPP_PET_EM_DIA = "5541999999999";
+  const p = new URLSearchParams(location.search).get("p") || "";
+
+  fetch("/api/pet?p=" + encodeURIComponent(p)).then(r => r.ok ? r.json() : null).then(d => {
+    if (!d) { document.getElementById("titulo").textContent = "Plaquinha não encontrada"; return; }
+    document.getElementById("titulo").textContent = "Oi, eu sou o " + d.nome + "!";
+    document.title = "Achei o " + d.nome + " · Pet em Dia";
+    const f = document.getElementById("foto");
+    if (d.fotoUrl) { const img = document.createElement("img"); img.src = d.fotoUrl; img.className = "foto"; f.replaceWith(img); }
+    else { f.textContent = d.especie === "gato" ? "🐈" : "🐕"; }
+    const texto = "Achei o pet " + d.nome + "! Código " + p;
+    document.getElementById("zap").href = "https://wa.me/" + WHATSAPP_PET_EM_DIA + "?text=" + encodeURIComponent(texto);
+  });
+
+  document.getElementById("enviar").onclick = async () => {
+    const corpo = {
+      p,
+      nome: document.getElementById("nome").value,
+      telefone: document.getElementById("tel").value,
+      mensagem: document.getElementById("msg").value || "Achei seu pet!",
+    };
+    const b = document.getElementById("enviar");
+    b.disabled = true; b.textContent = "Enviando...";
+    const r = await fetch("/api/avisar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    if (r.ok) { b.style.display = "none"; document.getElementById("ok").style.display = "block"; }
+    else { b.disabled = false; b.textContent = "Tentar de novo"; }
+  };
+</script>
+</body>
+</html>
