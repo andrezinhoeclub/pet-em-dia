@@ -14,7 +14,7 @@ const urlBaseQr = 'https://andrezinhoeclub.github.io/pet-em-dia/achei';
 String urlDoQr(String qrId) => '$urlBaseQr?p=$qrId';
 
 /// WhatsApp comercial do Pet em Dia (só números, com 55 + DDD).
-const whatsappPetEmDia = '5541999999999';
+const whatsappPetEmDia = '5541995906901';
 
 /// Preços (só para mostrar na tela; quem cobra é a loja do Google/Apple).
 const precoPlusMensal = 'R\$ 14,90/mês';
