@@ -137,7 +137,7 @@ class _CardLembrete extends StatelessWidget {
                   style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
               Text(
                   l.jaDeuHoje
-                      ? 'Dado hoje por ${l.ultimaConfirmacaoPor ?? 'alguém'} às '
+                      ? '${l.ultimaConfirmacaoPor ?? 'Alguém'} cuidou hoje às '
                           '${DateFormat('HH:mm').format(l.ultimaConfirmacao!)}'
                       : proximo != null
                           ? 'Se ninguém marcar em 30 min, avisa $proximo'
@@ -145,8 +145,8 @@ class _CardLembrete extends StatelessWidget {
                   style: const TextStyle(fontSize: 15, color: Colors.black54)),
               const SizedBox(height: 12),
               l.jaDeuHoje
-                  ? const BotaoGrande('Já foi dado hoje ✔', cor: Cores.verdeOk)
-                  : BotaoGrande('Já dei ✔', altura: 72, aoApertar: () async {
+                  ? const BotaoGrande('Já cuidaram hoje ✔', cor: Cores.verdeOk)
+                  : BotaoGrande('Já cuidei 🐾', altura: 72, aoApertar: () async {
                       await repo.jaDei(pet.id, l, estado.nomeUsuario);
                       if (context.mounted) avisar(context, 'Anotado! 💚');
                     }),

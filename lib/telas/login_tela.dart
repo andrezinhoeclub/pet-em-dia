@@ -83,7 +83,7 @@ class _LoginTelaState extends State<LoginTela> {
                 titulo: 'Plus ⭐',
                 preco: '$precoPlusMensal\nou $precoPlusAnual',
                 itens: ['Pets ilimitados', 'Família recebe avisos', 'QR de perdido e PDF',
-                  'Estoque de ração', 'Editar e remover pet'],
+                  'Estoque de ração', 'Editar e remover pet', '+1 da família grátis'],
                 destaque: true,
               )),
             ]),

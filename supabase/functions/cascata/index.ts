@@ -143,7 +143,7 @@ Deno.serve(async () => {
     if (quem && pet) {
       const anterior = familia?.[nivel - 1]?.nome || "o tutor";
       await pushPara(db, quem.user_id, `💊 ${pet.nome} ainda sem remédio`,
-        `${anterior} não marcou o remédio das ${l.horario}. Pode conferir e apertar "Já dei"?`);
+        `${anterior} não marcou o remédio das ${l.horario}. Pode conferir e apertar "Já cuidei"?`);
       enviados++;
     }
     await db.from("lembretes").update({ cascata_dia: hoje, cascata_nivel: nivel }).eq("id", l.id);

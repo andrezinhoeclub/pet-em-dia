@@ -481,6 +481,45 @@ class Repositorio {
   }
 
   // =====================================================================
+  // PLANO (Plus pago vale também para o 1º familiar)
+  // =====================================================================
+  /// Situação do plano vinda do servidor; sem internet, a última guardada.
+  Future<Map<String, dynamic>?> meuPlano() async {
+    try {
+      final r = Map<String, dynamic>.from(await _sb.rpc('meu_plano') as Map);
+      await _prefs.setString('c:plano', jsonEncode(r));
+      return r;
+    } catch (_) {
+      final salvo = _prefs.getString('c:plano');
+      return salvo == null ? null : Map<String, dynamic>.from(jsonDecode(salvo));
+    }
+  }
+
+
+  // =====================================================================
+  // INDICAÇÕES de veterinário/petshop
+  // =====================================================================
+  Future<void> indicarLugar({
+    required String tipo,
+    required String nome,
+    String? cidade,
+    String? telefone,
+    String? contato,
+    String? motivo,
+  }) async {
+    String? limpo(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
+    await _sb.from('indicacoes').insert({
+      'user_id': uid,
+      'tipo': tipo,
+      'nome': nome.trim(),
+      'cidade': limpo(cidade),
+      'telefone': limpo(telefone),
+      'contato': limpo(contato),
+      'motivo': limpo(motivo),
+    });
+  }
+
+  // =====================================================================
   String _codigoAleatorio(int tamanho) {
     const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O/1/I
     final r = Random.secure();

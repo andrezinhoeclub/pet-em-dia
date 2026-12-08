@@ -4,7 +4,7 @@
 -- seu projeto (ex: abcdefghijkl, aparece no endereço do painel) → Run.
 -- =====================================================================
 
--- A cada 5 minutos: se ninguém apertou "Já dei" em 30 min, avisa o
+-- A cada 5 minutos: se ninguém apertou "Já cuidei" em 30 min, avisa o
 -- próximo da família.
 select cron.unschedule('pet-cascata') where exists (select 1 from cron.job where jobname = 'pet-cascata');
 select cron.schedule(

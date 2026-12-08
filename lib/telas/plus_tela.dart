@@ -19,6 +19,7 @@ class PlusTela extends StatelessWidget {
     ('🏷️', 'QR de perdido na coleira'),
     ('📄', 'Carteirinha em PDF pro hotel e vet'),
     ('👨‍👩‍👧', 'Família recebe os avisos (cascata)'),
+    ('🎁', 'Plus grátis para 1 pessoa da família'),
     ('🥣', 'Estoque de ração com aviso'),
     ('💬', 'Lembrete também no WhatsApp'),
     ('⏰', 'Lembretes ilimitados'),

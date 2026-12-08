@@ -11,6 +11,7 @@ import '../servicos/repositorio.dart';
 import '../servicos/seguranca.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import 'indicar_lugar_tela.dart';
 import 'plus_tela.dart';
 
 /// Configurações: conta, plano, digital, avisos, código da família, suporte, sair.
@@ -111,14 +112,31 @@ class _ConfiguracoesTelaState extends State<ConfiguracoesTela> {
             leading: const Text('⭐', style: TextStyle(fontSize: 26)),
             title: const Text('Meu plano', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             subtitle: Text(
-                estado.plus
-                    ? (estado.planoAte == null ? 'Plus (sem prazo)' : 'Plus até ${fmt.format(estado.planoAte!)}')
-                    : 'Grátis',
+                !estado.plus
+                    ? 'Grátis'
+                    : !estado.plusProprio && estado.ganhouDe != null
+                        ? 'Plus 🎁 presente de ${estado.ganhouDe} (enquanto o Plus dele estiver ativo)'
+                        : [
+                            estado.planoAte == null ? 'Plus (sem prazo)' : 'Plus até ${fmt.format(estado.planoAte!)}',
+                            if (estado.podeDividir)
+                              estado.divididoCom != null
+                                  ? '⭐ Vale também para ${estado.divididoCom}'
+                                  : '⭐ Vale também para o 1º familiar que entrar com o seu código',
+                          ].join('\n'),
                 style: const TextStyle(fontSize: 15)),
             trailing: estado.plus ? null : const Icon(Icons.chevron_right),
             onTap: estado.plus
                 ? null
                 : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlusTela())),
+          )),
+          _card(ListTile(
+            leading: const Text('🏪', style: TextStyle(fontSize: 26)),
+            title: const Text('Indicar vet ou petshop',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            subtitle: const Text('Conhece um bom lugar? Indique para entrar no app'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const IndicarLugarTela())),
           )),
           if (_temDigital == true)
             _card(SwitchListTile(

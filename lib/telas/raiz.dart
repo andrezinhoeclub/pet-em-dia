@@ -21,7 +21,7 @@ class Raiz extends StatefulWidget {
   State<Raiz> createState() => _RaizState();
 }
 
-class _RaizState extends State<Raiz> {
+class _RaizState extends State<Raiz> with WidgetsBindingObserver {
   StreamSubscription? _subUsuario;
   bool? _temPermissao;
 
@@ -32,7 +32,9 @@ class _RaizState extends State<Raiz> {
       final ate = DateTime.tryParse('${u['plano_ate'] ?? ''}');
       final plus = u['plano'] == 'plus' && (ate == null || ate.isAfter(DateTime.now()));
       estado.atualizarUsuario(plus: plus, nome: u['nome'] ?? '', planoAte: ate?.toLocal());
+      _conferirPlano();
     });
+    WidgetsBinding.instance.addObserver(this);
     Notificacoes.temPermissao().then((ok) {
       if (!mounted) return;
       setState(() => _temPermissao = ok);
@@ -43,8 +45,24 @@ class _RaizState extends State<Raiz> {
     });
   }
 
+  /// Pergunta ao servidor se alguém dividiu o Plus com esta conta.
+  Future<void> _conferirPlano() async {
+    final p = await repo.meuPlano();
+    if (p != null) estado.aplicarPlano(p);
+  }
+
+  /// Voltou para o app: refaz os alarmes (pega lembretes que a família
+  /// criou em outro celular) e confere o plano.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s != AppLifecycleState.resumed) return;
+    if (_temPermissao == true) Notificacoes.sincronizar();
+    _conferirPlano();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _subUsuario?.cancel();
     super.dispose();
   }

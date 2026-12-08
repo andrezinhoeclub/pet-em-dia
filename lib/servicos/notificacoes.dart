@@ -53,6 +53,7 @@ class Notificacoes {
     // Push que chega com o app aberto: mostra como aviso local.
     if (!pushAtivo) return;
     FirebaseMessaging.onMessage.listen((msg) {
+      sincronizar();
       final n = msg.notification;
       if (n != null) {
         _local.show(
@@ -196,7 +197,7 @@ class Notificacoes {
     await _local.zonedSchedule(
       id: _id('rem-${l.id}'),
       title: 'Hora do remédio do $pet 💊',
-      body: '${l.titulo}. Abra o app e aperte "Já dei".',
+      body: '${l.titulo}. Abra o app e aperte "Já cuidei 🐾".',
       scheduledDate: quando,
       notificationDetails: _detalhes,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,

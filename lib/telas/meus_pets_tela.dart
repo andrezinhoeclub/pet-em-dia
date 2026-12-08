@@ -155,7 +155,7 @@ class _Familia extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Família do ${pet.nome}',
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-          const Text('Se ninguém apertar "Já dei" em 30 min, avisamos o próximo da lista.',
+          const Text('Se ninguém apertar "Já cuidei" em 30 min, avisamos o próximo da lista.',
               style: TextStyle(fontSize: 15, color: Colors.black54)),
           const SizedBox(height: 8),
           ReorderableListView(

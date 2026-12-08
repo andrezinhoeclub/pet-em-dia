@@ -68,6 +68,7 @@ label{display:block;font-size:13px;color:#666;margin:10px 0 4px;font-weight:700}
     <div class="it on" data-p="resumo">📊 Resumo</div>
     <div class="it" data-p="usuarios">👥 Usuários e Plus</div>
     <div class="it" data-p="parceiros">🏪 Petshops e Veterinários</div>
+    <div class="it" data-p="indicacoes">💡 Indicações</div>
     <div class="it" data-p="cupons">🏷️ Cupons</div>
     <div class="it" data-p="pets">🐶 Pets cadastrados</div>
     <div class="it sair" onclick="sair()">↩ Sair</div>
@@ -115,7 +116,7 @@ async function iniciar(){
 
 function abrir(p){
   document.querySelectorAll(".it[data-p]").forEach((el) => el.classList.toggle("on", el.dataset.p === p));
-  ({ resumo, usuarios, parceiros, cupons, pets })[p]();
+  ({ resumo, usuarios, parceiros, indicacoes, cupons, pets })[p]();
 }
 
 // ---------------- RESUMO ----------------
@@ -167,6 +168,8 @@ function modalPlus(id){
     <div class="op sel" data-o="1ano">📅 1 ano</div>
     <div class="op" data-o="sempre">♾️ Sem prazo (cortesia)</div>
     <div class="op" data-o="data">🗓️ Escolher data: <input type="date" id="dataPlus" style="width:auto;margin-left:8px"></div>
+    <label style="margin-top:10px"><input type="checkbox" id="pagoPlus" style="width:auto" ${u.plano_origem === "pago" ? "checked" : ""}> 💰 Foi pago (Pix/dinheiro) — vale também para o 1º familiar dele</label>
+    <div class="mini">Sem marcar = cortesia: só esta pessoa ganha o Plus.</div>
     <label>Motivo (só você vê)</label><input id="motivoPlus" value="${esc(u.plano_motivo)}">
     <div class="lin" style="margin-top:16px">
       ${planoAtivo(u) ? `<button class="r" onclick="salvarPlus('${id}', true)">Tirar Plus</button>` : ""}
@@ -187,6 +190,7 @@ async function salvarPlus(id, tirar){
     if (!v) return avisar("Escolha a data.");
     ate = new Date(v + "T23:59:59");
   }
+  if ($("#pagoPlus").checked) origem = "pago";
   const { error } = await sb.rpc("admin_plano", {
     p_user: id, p_plano: tirar ? "gratis" : "plus",
     p_ate: ate ? ate.toISOString() : null, p_origem: origem, p_motivo: $("#motivoPlus").value,
@@ -316,6 +320,57 @@ async function excluirParceiro(id){
   const { error } = await sb.from("parceiros").delete().eq("id", id);
   if (error) return avisar("Erro: " + error.message);
   fecharModal(); avisar("Parceiro excluído."); parceiros();
+}
+
+// ---------------- INDICAÇÕES (clientes indicam vet/petshop) ----------------
+let listaIndicacoes = [];
+async function indicacoes(){
+  const { data, error } = await sb.rpc("admin_indicacoes");
+  if (error) return $("#conteudo").innerHTML = "<p>Erro: " + esc(error.message) + "</p>";
+  listaIndicacoes = data;
+  const sit = { nova: "🆕 Nova", contatado: "📞 Contatado", parceiro: "✅ Virou parceiro", recusou: "❌ Não quis" };
+  const linhas = data.map((i) => {
+    const fone = (i.telefone || "").replace(/\D/g, "");
+    const zap = fone ? (fone.startsWith("55") ? fone : "55" + fone) : "";
+    return `<tr>
+    <td><b>${esc(i.nome)}</b><div class="mini">${esc(i.contato)}</div>${i.motivo ? `<div class="mini">“${esc(i.motivo)}”</div>` : ""}</td>
+    <td>${i.tipo === "veterinario" ? '<span class="tag vet">🩺 Veterinário</span>' : '<span class="tag plus">🏪 Petshop</span>'}</td>
+    <td>${esc(i.cidade) || "—"}</td>
+    <td>${zap ? `<a href="https://wa.me/${zap}" target="_blank">💬 ${esc(i.telefone)}</a>` : "—"}</td>
+    <td>${esc(i.quem || i.quem_email)}<div class="mini">${fmt(i.criado_em)}</div></td>
+    <td><select onchange="situacaoIndicacao('${i.id}', this.value)">${Object.entries(sit).map(([k, v]) => `<option value="${k}" ${i.situacao === k ? "selected" : ""}>${v}</option>`).join("")}</select></td>
+    <td><button onclick="virarParceiro('${i.id}')">Cadastrar parceiro</button>
+        <button class="r" onclick="apagarIndicacao('${i.id}')">Apagar</button></td></tr>`;
+  }).join("");
+  $("#conteudo").innerHTML = `<h2>Indicações dos clientes (${data.length})</h2>
+    <div class="card"><table><tr><th>Lugar</th><th>Tipo</th><th>Cidade</th><th>WhatsApp</th><th>Quem indicou</th><th>Situação</th><th></th></tr>${linhas || "<tr><td colspan=7>Nenhuma indicação ainda.</td></tr>"}</table></div>
+    <p class="mini">Os clientes indicam pelo app em Configurações → Indicar vet ou petshop.</p>`;
+}
+async function situacaoIndicacao(id, valor){
+  const { error } = await sb.from("indicacoes").update({ situacao: valor }).eq("id", id);
+  if (error) return avisar("Erro: " + error.message);
+  avisar("Situação salva.");
+}
+async function apagarIndicacao(id){
+  if (!confirm("Apagar esta indicação?")) return;
+  const { error } = await sb.from("indicacoes").delete().eq("id", id);
+  if (error) return avisar("Erro: " + error.message);
+  avisar("Indicação apagada."); indicacoes();
+}
+async function virarParceiro(id){
+  const i = listaIndicacoes.find((x) => x.id === id);
+  if (!listaParceiros.length) {
+    const { data } = await sb.from("parceiros").select("*").order("nome");
+    listaParceiros = data || [];
+  }
+  modalParceiro();
+  $("#pTipo").value = i.tipo;
+  $("#pNome").value = i.nome || "";
+  $("#pCidade").value = i.cidade || "";
+  $("#pEnd").value = [i.contato && !i.contato.startsWith("@") ? i.contato : "", i.cidade].filter(Boolean).join(", ");
+  const fone = (i.telefone || "").replace(/\D/g, "");
+  $("#pZap").value = fone ? (fone.startsWith("55") ? fone : "55" + fone) : "";
+  await sb.from("indicacoes").update({ situacao: "parceiro" }).eq("id", id);
 }
 
 // ---------------- CUPONS ----------------
