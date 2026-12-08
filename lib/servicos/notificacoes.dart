@@ -36,13 +36,13 @@ class Notificacoes {
   static Future<void> iniciar() async {
     tzdata.initializeTimeZones();
     try {
-      final nome = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(nome));
+      final fuso = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(fuso.identifier));
     } catch (_) {
       tz.setLocalLocation(tz.getLocation('America/Sao_Paulo'));
     }
 
-    await _local.initialize(const InitializationSettings(
+    await _local.initialize(settings: const InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       iOS: DarwinInitializationSettings(
         requestAlertPermission: false,
@@ -55,7 +55,8 @@ class Notificacoes {
     FirebaseMessaging.onMessage.listen((msg) {
       final n = msg.notification;
       if (n != null) {
-        _local.show(msg.hashCode, n.title, n.body, _detalhes);
+        _local.show(
+            id: msg.hashCode, title: n.title, body: n.body, notificationDetails: _detalhes);
       }
     });
   }
@@ -179,14 +180,12 @@ class Notificacoes {
         int.parse(p[0]), int.parse(p.length > 1 ? p[1] : '0'));
     if (quando.isBefore(agora)) quando = quando.add(const Duration(days: 1));
     await _local.zonedSchedule(
-      _id('rem-${l.id}'),
-      'Hora do remédio do $pet 💊',
-      '${l.titulo}. Abra o app e aperte "Já dei".',
-      quando,
-      _detalhes,
+      id: _id('rem-${l.id}'),
+      title: 'Hora do remédio do $pet 💊',
+      body: '${l.titulo}. Abra o app e aperte "Já dei".',
+      scheduledDate: quando,
+      notificationDetails: _detalhes,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
       matchDateTimeComponents: DateTimeComponents.time, // repete todo dia
     );
   }
@@ -200,14 +199,12 @@ class Notificacoes {
     final t = tz.TZDateTime.from(quando, tz.local);
     if (t.isBefore(tz.TZDateTime.now(tz.local))) return;
     await _local.zonedSchedule(
-      id,
-      titulo,
-      corpo,
-      t,
-      _detalhes,
+      id: id,
+      title: titulo,
+      body: corpo,
+      scheduledDate: t,
+      notificationDetails: _detalhes,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
     );
   }
 

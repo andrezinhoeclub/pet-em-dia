@@ -12,3 +12,6 @@ functions/node_modules/
 # Segredos (nunca subir)
 .env
 functions/.env*
+.idea/
+*.iml
+analise.txt
