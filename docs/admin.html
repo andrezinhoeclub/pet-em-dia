@@ -203,14 +203,14 @@ async function salvarPlus(id, tirar){
 // ---------------- PARCEIROS (PETSHOP E VETERINÁRIO) ----------------
 let listaParceiros = [];
 async function parceiros(){
-  const { data, error } = await sb.from("parceiros").select("*").order("nome");
+  const { data, error } = await sb.from("parceiros").select("*, parceiro_equipe(email)").order("nome");
   if (error) return $("#conteudo").innerHTML = "<p>Erro: " + esc(error.message) + "</p>";
   listaParceiros = data;
   const linhas = data.map((p) => `<tr>
     <td><b>${esc(p.nome)}</b><div class="mini">${esc(p.endereco)}</div></td>
     <td>${p.tipo === "veterinario" ? '<span class="tag vet">🩺 Veterinário</span>' : '<span class="tag plus">🏪 Petshop</span>'}</td>
     <td>${esc(p.cidade) || "—"}</td>
-    <td>${(p.ofertas || []).length}</td>
+    <td>${(p.ofertas_todas || p.ofertas || []).length}</td>
     <td>${p.ativo ? "✅ Ativo" : "⏸ Pausado"}</td>
     <td><button class="o" onclick="modalParceiro('${p.id}')">Editar</button></td></tr>`).join("");
   $("#conteudo").innerHTML = `<div class="top"><h2>Petshops e Veterinários</h2>
@@ -233,11 +233,15 @@ function linhaOferta(o = {}){
     <div class="lin"><div><label>Preço de (R$)</label><input class="o-de" type="number" step="0.01" value="${o.precoDe ?? ""}"></div>
     <div><label>Preço por (R$)</label><input class="o-por" type="number" step="0.01" value="${o.precoPor ?? ""}"></div>
     <div><label>% desconto</label><input class="o-pct" type="number" value="${o.descontoPct ?? ""}"></div></div>
+    <div class="lin"><div><label>Vale até (opcional)</label><input class="o-val" type="date" value="${esc(o.validade)}"></div>
+    <div><label>&nbsp;</label><label><input type="checkbox" class="o-ativo" style="width:auto" ${o.ativo === false ? "" : "checked"}> Ligada no app</label></div></div>
     <input type="hidden" class="o-id" value="${esc(o.id || ("o" + Math.random().toString(36).slice(2, 8)))}">
     <button class="r" style="margin-top:8px" onclick="this.parentElement.remove()">Remover oferta</button></div>`;
 }
 function modalParceiro(id){
   const p = listaParceiros.find((x) => x.id === id) || { tipo: "petshop", ativo: true, ofertas: [] };
+  const ofertasP = p.ofertas_todas || p.ofertas || [];
+  const equipeP = (p.parceiro_equipe || []).map((e) => e.email).join(", ");
   abrirModal(`<h3>${id ? "Editar parceiro" : "Novo parceiro"}</h3>
     <label>Tipo</label><select id="pTipo"><option value="petshop">🏪 Petshop</option><option value="veterinario">🩺 Veterinário / Clínica</option></select>
     <label>Nome</label><input id="pNome" value="${esc(p.nome)}">
@@ -254,7 +258,10 @@ function modalParceiro(id){
       <label><input type="checkbox" id="p24" style="width:auto" ${p.atende_24h ? "checked" : ""}> Atende 24h</label>
       <label><input type="checkbox" id="pDom" style="width:auto" ${p.domiciliar ? "checked" : ""}> Atende em casa</label>
       <label><input type="checkbox" id="pAtivo" style="width:auto" ${p.ativo ? "checked" : ""}> Ativo no app</label></div>
-    <h3 style="margin-top:14px">Ofertas / descontos</h3><div id="ofertas">${(p.ofertas || []).map(linhaOferta).join("")}</div>
+    <label>E-mails do Google da equipe (Área do Parceiro) — separe por vírgula</label>
+    <input id="pEquipe" value="${esc(equipeP)}" placeholder="dono@gmail.com, balcao@gmail.com">
+    <div class="mini">Quem estiver aqui entra em <b>andrezinhoeclub.github.io/pet-em-dia/parceiro</b> para conferir cupons e publicar promoções.</div>
+    <h3 style="margin-top:14px">Ofertas / descontos</h3><div id="ofertas">${ofertasP.map(linhaOferta).join("")}</div>
     <button class="o" onclick="document.getElementById('ofertas').insertAdjacentHTML('beforeend', linhaOferta())">+ Oferta</button>
     <div class="lin" style="margin-top:16px">
       ${id ? `<button class="r" onclick="excluirParceiro('${id}')">Excluir</button>` : ""}
@@ -302,18 +309,28 @@ async function salvarParceiro(id){
     precoDe: num(el.querySelector(".o-de").value),
     precoPor: num(el.querySelector(".o-por").value),
     descontoPct: num(el.querySelector(".o-pct").value),
+    validade: el.querySelector(".o-val").value || null,
+    ativo: el.querySelector(".o-ativo").checked,
   })).filter((o) => o.titulo);
   const dados = {
     tipo: $("#pTipo").value, nome: $("#pNome").value.trim(), descricao: $("#pDesc").value,
     endereco: $("#pEnd").value, cidade: $("#pCidade").value.trim(),
     lat: num($("#pLat").value), lng: num($("#pLng").value),
     whatsapp: $("#pZap").value.replace(/\D/g, ""), atende_24h: $("#p24").checked,
-    domiciliar: $("#pDom").checked, ativo: $("#pAtivo").checked, ofertas,
+    domiciliar: $("#pDom").checked, ativo: $("#pAtivo").checked, ofertas_todas: ofertas,
   };
   if (!dados.nome) return avisar("Escreva o nome.");
-  const q = id ? sb.from("parceiros").update(dados).eq("id", id) : sb.from("parceiros").insert(dados);
-  const { error } = await q;
+  const q = id ? sb.from("parceiros").update(dados).eq("id", id).select("id").single()
+               : sb.from("parceiros").insert(dados).select("id").single();
+  const { data: salvo, error } = await q;
   if (error) return avisar("Erro: " + error.message);
+  // Equipe da Área do Parceiro
+  const emails = [...new Set($("#pEquipe").value.split(/[,;\s]+/).map((e) => e.trim().toLowerCase()).filter((e) => e.includes("@")))];
+  await sb.from("parceiro_equipe").delete().eq("parceiro_id", salvo.id);
+  if (emails.length) {
+    const { error: e2 } = await sb.from("parceiro_equipe").insert(emails.map((email) => ({ parceiro_id: salvo.id, email })));
+    if (e2) return avisar("Parceiro salvo, mas a equipe deu erro: " + e2.message);
+  }
   fecharModal(); avisar("Parceiro salvo! ✅"); parceiros();
 }
 async function excluirParceiro(id){
@@ -334,7 +351,7 @@ async function indicacoes(){
     const fone = (i.telefone || "").replace(/\D/g, "");
     const zap = fone ? (fone.startsWith("55") ? fone : "55" + fone) : "";
     return `<tr>
-    <td><b>${esc(i.nome)}</b><div class="mini">${esc(i.contato)}</div>${i.motivo ? `<div class="mini">“${esc(i.motivo)}”</div>` : ""}</td>
+    <td>${i.origem === "parceiro" ? '<span class="tag plus">🤝 A loja pediu</span><br>' : ""}<b>${esc(i.nome)}</b><div class="mini">${esc(i.contato)}</div>${i.email ? `<div class="mini">${esc(i.email)}</div>` : ""}${i.motivo ? `<div class="mini">“${esc(i.motivo)}”</div>` : ""}</td>
     <td>${i.tipo === "veterinario" ? '<span class="tag vet">🩺 Veterinário</span>' : '<span class="tag plus">🏪 Petshop</span>'}</td>
     <td>${esc(i.cidade) || "—"}</td>
     <td>${zap ? `<a href="https://wa.me/${zap}" target="_blank">💬 ${esc(i.telefone)}</a>` : "—"}</td>
@@ -345,7 +362,7 @@ async function indicacoes(){
   }).join("");
   $("#conteudo").innerHTML = `<h2>Indicações dos clientes (${data.length})</h2>
     <div class="card"><table><tr><th>Lugar</th><th>Tipo</th><th>Cidade</th><th>WhatsApp</th><th>Quem indicou</th><th>Situação</th><th></th></tr>${linhas || "<tr><td colspan=7>Nenhuma indicação ainda.</td></tr>"}</table></div>
-    <p class="mini">Os clientes indicam pelo app em Configurações → Indicar vet ou petshop.</p>`;
+    <p class="mini">Os clientes indicam pelo app em Configurações → Indicar vet ou petshop. As lojas pedem para entrar em <b>andrezinhoeclub.github.io/pet-em-dia/parceiro</b>.</p>`;
 }
 async function situacaoIndicacao(id, valor){
   const { error } = await sb.from("indicacoes").update({ situacao: valor }).eq("id", id);
@@ -371,6 +388,7 @@ async function virarParceiro(id){
   $("#pEnd").value = [i.contato && !i.contato.startsWith("@") ? i.contato : "", i.cidade].filter(Boolean).join(", ");
   const fone = (i.telefone || "").replace(/\D/g, "");
   $("#pZap").value = fone ? (fone.startsWith("55") ? fone : "55" + fone) : "";
+  if (i.email) $("#pEquipe").value = i.email;
   await sb.from("indicacoes").update({ situacao: "parceiro" }).eq("id", id);
 }
 
@@ -382,10 +400,10 @@ async function cupons(){
     <td>${fmt(c.criado_em)}</td><td>${c.usado ? "✅ Usado" : "⏳ Não usado"}</td>
     <td>${c.usado ? "" : `<button class="o" onclick="usarCupom('${c.codigo}')">Marcar usado</button>`}</td></tr>`).join("");
   $("#conteudo").innerHTML = `<h2>Cupons</h2><div class="card"><table><tr><th>Código</th><th>Parceiro</th><th>Oferta</th><th>Gerado em</th><th>Situação</th><th></th></tr>${linhas || "<tr><td colspan=6>Nenhum cupom ainda.</td></tr>"}</table></div>
-  <p class="mini">Por enquanto o petshop te avisa quando o cliente usar. Depois o petshop terá o próprio painel para validar.</p>`;
+  <p class="mini">O próprio petshop confirma o uso na Área do Parceiro. Aqui você só marca se ele pedir ajuda.</p>`;
 }
 async function usarCupom(codigo){
-  const { error } = await sb.from("cupons").update({ usado: true }).eq("codigo", codigo);
+  const { error } = await sb.from("cupons").update({ usado: true, usado_em: new Date().toISOString() }).eq("codigo", codigo);
   if (error) return avisar("Erro: " + error.message);
   avisar("Cupom marcado como usado."); cupons();
 }

@@ -478,6 +478,11 @@ class Repositorio {
   Stream<List<Map<String, dynamic>>> parceiros() =>
       _observar('parceiros').map((l) => l.where((p) => p['ativo'] == true).toList());
 
+  /// Conta visita/clique para o parceiro ver em "Resultados". Nunca trava o app.
+  void registrarEvento(String parceiroId, String tipo) {
+    _sb.from('parceiro_eventos').insert({'parceiro_id': parceiroId, 'tipo': tipo}).catchError((_) => null);
+  }
+
   /// Gera cupom PETEMDIA-XXXX no servidor (evita fraude).
   Future<String> pegarCupom(String parceiroId, String ofertaId) async {
     final r = await _sb.rpc('pegar_cupom', params: {'p_parceiro': parceiroId, 'p_oferta': ofertaId});

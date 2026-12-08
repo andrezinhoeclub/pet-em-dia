@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="img/favicon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pet em Dia · Área do Parceiro</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--verde:#0B3D2E;--laranja:#FF7A00;--cinza:#F2F2F2;--ok:#2E7D32;--verm:#E53935}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Nunito",system-ui,sans-serif;background:var(--cinza);color:#1b1b1b;font-size:16px}
+#login{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--verde);color:#fff;gap:14px;text-align:center;padding:24px}
+#login h1{margin:0;font-size:26px}#login p{max-width:420px;line-height:1.45;margin:0;opacity:.9}
+.wrap{max-width:560px;margin:0 auto}
+.top{background:var(--verde);color:#fff;padding:16px 16px 10px;position:sticky;top:0;z-index:5}
+.top b{font-size:18px}.top small{display:block;opacity:.8;font-size:13px}
+.top .sair{float:right;color:#fff;opacity:.8;font-size:13px;cursor:pointer;margin-top:4px}
+.tabs{display:flex;gap:4px;margin-top:10px}
+.tabs div{flex:1;text-align:center;color:#fff;font-size:13px;font-weight:800;padding:9px 2px;border-radius:12px;opacity:.75;cursor:pointer}
+.tabs div.on{background:var(--laranja);opacity:1}
+main{padding:14px}
+.card{background:#fff;border-radius:18px;padding:16px;margin-bottom:14px}
+h3{margin:0 0 10px;color:var(--verde)}
+label{display:block;font-size:13px;color:#666;font-weight:800;margin:10px 0 5px}
+input,select,textarea{width:100%;border:2px solid #ddd;border-radius:12px;padding:11px;font-size:16px;font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--laranja)}
+#codigo{font-size:22px;font-weight:800;letter-spacing:1px;text-transform:uppercase}
+button{width:100%;background:var(--laranja);color:#fff;border:0;border-radius:12px;padding:13px;font-weight:800;font-size:16px;cursor:pointer;font-family:inherit;margin-top:12px}
+button.v{background:var(--ok)}button.o{background:#fff;color:var(--verde);border:2px solid var(--verde)}
+button.r{background:#fff;color:var(--verm);border:2px solid var(--verm)}
+button.mini{width:auto;padding:7px 12px;font-size:14px;margin:0}
+#login button{background:#fff;color:var(--verde);max-width:320px}
+.res{border-radius:18px;padding:16px;margin-bottom:14px}
+.res.ok{background:#E8F5E9;border:2px solid var(--ok)}.res.ok h3{color:var(--ok)}
+.res.ruim{background:#FFEBEE;border:2px solid var(--verm)}.res.ruim h3{color:var(--verm)}
+.cinza{color:#666;font-size:14px}
+.of{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #eee}
+.of:last-child{border-bottom:0}
+.of b{font-size:15px}.of small{display:block;color:#666;font-size:13px;margin-top:2px}
+.of .acoes{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.sw{width:46px;height:26px;border-radius:13px;background:var(--ok);position:relative;cursor:pointer;flex-shrink:0}
+.sw:after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.sw.off{background:#bbb}.sw.off:after{right:auto;left:3px}
+.lin{display:flex;gap:10px}.lin>div{flex:1}
+.k{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.k div{background:#fff;border-radius:18px;padding:14px}.k b{display:block;font-size:30px;color:var(--verde)}.k span{font-size:13px;color:#666}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;margin-top:10px;color:#1b1b1b;font-weight:700}
+.chk input{width:22px;height:22px}
+#aviso{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1b1b1b;color:#fff;padding:12px 18px;border-radius:12px;display:none;z-index:9;max-width:90%;text-align:center}
+.oculto{display:none}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <img src="img/logo.png" width="96" height="96" alt="Pet em Dia">
+  <h1>Área do Parceiro</h1>
+  <p id="msgLogin">Para petshops e veterinários parceiros do Pet em Dia: confira cupons, publique promoções e veja quantos clientes o app trouxe.</p>
+  <button onclick="entrar()">Entrar com Google</button>
+</div>
+
+<div id="app" class="oculto">
+  <div class="top"><div class="wrap">
+    <span class="sair" onclick="sair()">Sair ↩</span>
+    <b id="nomeLoja">Pet em Dia</b><small id="subLoja">Área do parceiro</small>
+    <div class="tabs" id="tabs">
+      <div data-t="cupom" class="on">🎟️ Cupom</div>
+      <div data-t="promocoes">🏷️ Promoções</div>
+      <div data-t="resultados">📊 Resultados</div>
+      <div data-t="loja">⚙️ Loja</div>
+    </div>
+  </div></div>
+  <main class="wrap" id="conteudo"></main>
+</div>
+
+<div id="aviso"></div>
+
+<script>
+// Endereço e chave PÚBLICA do Supabase (nunca a secret).
+const sb = supabase.createClient(
+  "https://zhntqdaffqjxxsugbxpy.supabase.co",
+  "sb_publishable_iBeMdU3hsikJ5wrg1x1G-A_30yBpCe7"
+);
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const reais = (v) => v == null || v === "" ? "" : "R$ " + Number(v).toFixed(2).replace(".", ",");
+const dataHora = (d) => d ? new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+function avisar(t){ const a = $("#aviso"); a.textContent = t; a.style.display = "block"; clearTimeout(avisar.t); avisar.t = setTimeout(() => a.style.display = "none", 3500); }
+
+async function entrar(){
+  await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
+}
+async function sair(){ await sb.auth.signOut(); location.reload(); }
+
+let loja = null, iniciado = false;
+async function iniciar(){
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session || iniciado) return;
+  iniciado = true;
+  const { data, error } = await sb.rpc("parceiro_minha_loja");
+  if (error) { iniciado = false; return avisar("Erro: " + error.message); }
+  $("#login").classList.add("oculto");
+  $("#app").classList.remove("oculto");
+  if (!data) return queroSer(session.user.email);
+  loja = data;
+  $("#nomeLoja").textContent = (loja.tipo === "veterinario" ? "🩺 " : "🏪 ") + loja.nome;
+  $("#subLoja").textContent = loja.ativo ? "Área do parceiro" : "⏸ Sua loja está pausada no app";
+  document.querySelectorAll("#tabs div").forEach((el) => el.onclick = () => abrir(el.dataset.t));
+  abrir("cupom");
+}
+function abrir(t){
+  document.querySelectorAll("#tabs div").forEach((el) => el.classList.toggle("on", el.dataset.t === t));
+  ({ cupom, promocoes, resultados, loja: telaLoja })[t]();
+}
+
+// ---------------- QUERO SER PARCEIRO ----------------
+function queroSer(email){
+  $("#tabs").classList.add("oculto");
+  $("#nomeLoja").textContent = "Seja parceiro do Pet em Dia";
+  $("#subLoja").textContent = email;
+  $("#conteudo").innerHTML = `
+    <div class="card"><h3>É grátis para começar 🐾</h3>
+      <p class="cinza">Sua loja aparece no mapa do app para tutores de cães e gatos da sua região, com suas promoções e um botão direto para o seu WhatsApp.</p>
+      <p class="cinza">Este e-mail (<b>${esc(email)}</b>) ainda não está ligado a nenhuma loja. Preencha abaixo que a gente chama você no WhatsApp para ativar.</p></div>
+    <div class="card">
+      <label>Sou</label><select id="qTipo"><option value="petshop">🏪 Petshop</option><option value="veterinario">🩺 Veterinário / Clínica</option></select>
+      <label>Nome da loja ou clínica</label><input id="qNome">
+      <label>Cidade e bairro</label><input id="qCidade" placeholder="Pinhais - Centro">
+      <label>WhatsApp</label><input id="qFone" inputmode="tel" placeholder="(41) 99999-0000">
+      <label>Seu nome</label><input id="qContato">
+      <label>Algo que queira contar (opcional)</label><textarea id="qMotivo" rows="3"></textarea>
+      <button onclick="enviarPedido()">Quero ser parceiro</button>
+    </div>`;
+}
+async function enviarPedido(){
+  const { error } = await sb.rpc("quero_ser_parceiro", {
+    p_tipo: $("#qTipo").value, p_nome: $("#qNome").value, p_cidade: $("#qCidade").value,
+    p_telefone: $("#qFone").value, p_contato: $("#qContato").value, p_motivo: $("#qMotivo").value });
+  if (error) return avisar(error.message);
+  $("#conteudo").innerHTML = `<div class="res ok"><h3>✅ Pedido enviado!</h3>
+    <p>Recebemos os dados da sua loja. Vamos chamar você no WhatsApp para ativar. Depois é só entrar de novo nesta página com este mesmo Google.</p></div>`;
+}
+
+// ---------------- CUPOM ----------------
+function cupom(){
+  $("#conteudo").innerHTML = `
+    <div class="card"><h3>Conferir cupom</h3>
+      <label>Código que o cliente mostrou no app</label>
+      <input id="codigo" placeholder="PETEMDIA-1234" autocomplete="off" autocapitalize="characters">
+      <button onclick="conferir()">Conferir cupom</button></div>
+    <div id="resultado"></div>`;
+  $("#codigo").addEventListener("keydown", (e) => { if (e.key === "Enter") conferir(); });
+  $("#codigo").focus();
+}
+async function conferir(){
+  let cod = $("#codigo").value.trim().toUpperCase().replace(/\s/g, "");
+  if (/^\d{4}$/.test(cod)) cod = "PETEMDIA-" + cod;
+  if (!cod) return avisar("Digite o código.");
+  $("#codigo").value = cod;
+  const { data: c, error } = await sb.rpc("parceiro_conferir_cupom", { p_codigo: cod });
+  if (error) return avisar(error.message);
+  const r = $("#resultado");
+  if (!c.achou) return r.innerHTML = `<div class="res ruim"><h3>❌ Cupom não encontrado</h3><p>Confira o código. Ele precisa ser de uma promoção da sua loja.</p></div>`;
+  const preco = c.precoPor ? `De ${reais(c.precoDe)} por <b>${reais(c.precoPor)}</b>` : (c.descontoPct ? `<b>${c.descontoPct}% de desconto</b>` : "");
+  if (c.usado) return r.innerHTML = `<div class="res ruim"><h3>⚠️ Cupom já usado</h3>
+    <p><b>${esc(c.titulo)}</b><br>Usado em ${dataHora(c.usado_em) || "—"}</p></div>`;
+  r.innerHTML = `<div class="res ok"><h3>✅ Cupom válido</h3>
+    <div><b>${esc(c.titulo)}</b><br>${preco}<br><span class="cinza">Cliente: ${esc(c.cliente)} · pegou ${dataHora(c.criado_em)}</span></div>
+    <button class="v" onclick="usar('${esc(c.codigo)}')">Confirmar uso</button></div>`;
+}
+async function usar(cod){
+  const { error } = await sb.rpc("parceiro_usar_cupom", { p_codigo: cod });
+  if (error) return avisar(error.message);
+  $("#resultado").innerHTML = `<div class="res ok"><h3>🎉 Uso confirmado</h3><p>Pode dar o desconto ao cliente.</p></div>`;
+  $("#codigo").value = ""; $("#codigo").focus();
+}
+
+// ---------------- PROMOÇÕES ----------------
+const categorias = ["Ração", "Banho e tosa", "Acessórios", "Remédio", "Petisco", "Consulta", "Vacina", "Outros"];
+function resumoOferta(o){
+  const partes = [o.categoria];
+  if (o.precoPor) partes.push(`${reais(o.precoDe)} → ${reais(o.precoPor)}`);
+  else if (o.descontoPct) partes.push(`${o.descontoPct}% off`);
+  if (o.validade) partes.push("até " + o.validade.split("-").reverse().slice(0, 2).join("/"));
+  return partes.filter(Boolean).map(esc).join(" · ");
+}
+function promocoes(){
+  const of = loja.ofertas || [];
+  $("#conteudo").innerHTML = `
+    <div class="card"><h3>Suas promoções (${of.length}/10)</h3>
+      ${of.map((o, i) => `<div class="of"><div><b>${esc(o.titulo)}</b><small>${resumoOferta(o)}</small></div>
+        <div class="acoes"><button class="o mini" onclick="editarOferta(${i})">Editar</button>
+        <div class="sw ${o.ativo === false ? "off" : ""}" title="Ligar / desligar" onclick="ligar(${i})"></div></div></div>`).join("")
+        || `<p class="cinza">Nenhuma promoção ainda. Crie a primeira! Os clientes pegam o cupom no app e mostram no balcão.</p>`}
+      ${of.length < 10 ? `<button onclick="editarOferta(-1)">+ Nova promoção</button>` : ""}
+      <p class="cinza" style="margin-bottom:0">As promoções ligadas aparecem no app na hora. As desligadas ou vencidas somem sozinhas.</p></div>
+    <div id="editor"></div>`;
+}
+function editarOferta(i){
+  const o = i >= 0 ? loja.ofertas[i] : { ativo: true, categoria: "Ração" };
+  $("#editor").innerHTML = `<div class="card"><h3>${i >= 0 ? "Editar promoção" : "Nova promoção"}</h3>
+    <label>Título (o que o cliente vê)</label><input id="oTit" maxlength="60" value="${esc(o.titulo)}" placeholder="Ração Golden 15 kg">
+    <label>Tipo</label><select id="oCat">${categorias.map((c) => `<option ${c.toLowerCase() === String(o.categoria || "").toLowerCase() ? "selected" : ""}>${c}</option>`).join("")}</select>
+    <div class="lin"><div><label>Preço de (R$)</label><input id="oDe" inputmode="decimal" value="${o.precoDe ?? ""}"></div>
+      <div><label>Preço por (R$)</label><input id="oPor" inputmode="decimal" value="${o.precoPor ?? ""}"></div></div>
+    <label>Ou só a % de desconto</label><input id="oPct" inputmode="numeric" value="${o.descontoPct ?? ""}" placeholder="20">
+    <label>Vale até (opcional)</label><input id="oVal" type="date" value="${esc(o.validade)}">
+    <button class="v" onclick="salvarOferta(${i})">Salvar promoção</button>
+    ${i >= 0 ? `<button class="r" onclick="apagarOferta(${i})">Apagar promoção</button>` : ""}
+    <button class="o" onclick="$('#editor').innerHTML=''">Cancelar</button></div>`;
+  $("#editor").scrollIntoView({ behavior: "smooth" });
+}
+const num = (v) => { v = String(v ?? "").replace(/[R$\s]/g, "").replace(",", "."); return v === "" || isNaN(v) ? null : Number(v); };
+async function gravarOfertas(lista, msg){
+  const { error } = await sb.rpc("parceiro_salvar_ofertas", { p_ofertas: lista });
+  if (error) return avisar(error.message);
+  const { data } = await sb.rpc("parceiro_minha_loja");
+  if (data) loja = data;
+  avisar(msg); promocoes();
+}
+function salvarOferta(i){
+  const o = { titulo: $("#oTit").value.trim(), categoria: $("#oCat").value,
+    precoDe: num($("#oDe").value), precoPor: num($("#oPor").value),
+    descontoPct: num($("#oPct").value), validade: $("#oVal").value || null };
+  if (!o.titulo) return avisar("Escreva o título da promoção.");
+  if (!o.precoPor && !o.descontoPct) return avisar("Coloque o preço promocional ou a % de desconto.");
+  if (o.precoPor && !o.descontoPct && o.precoDe > o.precoPor) o.descontoPct = Math.round((1 - o.precoPor / o.precoDe) * 100);
+  const lista = [...(loja.ofertas || [])];
+  if (i >= 0) lista[i] = { ...lista[i], ...o }; else lista.push({ ...o, ativo: true });
+  gravarOfertas(lista, "Promoção salva! ✅");
+}
+function apagarOferta(i){
+  if (!confirm("Apagar esta promoção?")) return;
+  const lista = [...loja.ofertas]; lista.splice(i, 1);
+  gravarOfertas(lista, "Promoção apagada.");
+}
+function ligar(i){
+  const lista = loja.ofertas.map((o, j) => j === i ? { ...o, ativo: o.ativo === false } : o);
+  gravarOfertas(lista, lista[i].ativo ? "Promoção ligada — já aparece no app." : "Promoção desligada.");
+}
+
+// ---------------- RESULTADOS ----------------
+async function resultados(){
+  $("#conteudo").innerHTML = `<p class="cinza">Carregando…</p>`;
+  const { data: r, error } = await sb.rpc("parceiro_resultados");
+  if (error) return avisar(error.message);
+  const mes = new Date().toLocaleDateString("pt-BR", { month: "long" });
+  $("#conteudo").innerHTML = `<h3>Em ${mes}</h3>
+    <div class="k">
+      <div><b>${r.visitas}</b><span>viram sua loja no app</span></div>
+      <div><b>${r.pegos}</b><span>cupons pegos</span></div>
+      <div><b>${r.usados}</b><span>cupons usados</span></div>
+      <div><b>${r.whatsapp}</b><span>chamaram no WhatsApp</span></div>
+    </div>
+    <div class="card"><h3>Últimos cupons usados</h3>
+      ${r.ultimos.map((u) => `<div class="of"><div><b>${esc(u.titulo)}</b><small>${esc(u.cliente)} · ${dataHora(u.quando)}</small></div></div>`).join("")
+        || `<p class="cinza">Nenhum cupom usado ainda.</p>`}</div>`;
+}
+
+// ---------------- LOJA ----------------
+function telaLoja(){
+  const l = loja;
+  $("#conteudo").innerHTML = `<div class="card"><h3>Dados da loja</h3>
+    <label>Nome</label><input id="lNome" value="${esc(l.nome)}">
+    <label>Descrição curta (ex: Clínico geral · Vacinas · Felinos)</label><input id="lDesc" value="${esc(l.descricao)}">
+    <label>Endereço (rua, número, bairro, cidade)</label><input id="lEnd" value="${esc(l.endereco)}">
+    <label>Cidade</label><input id="lCidade" value="${esc(l.cidade)}">
+    <label>WhatsApp</label><input id="lZap" inputmode="tel" value="${esc(l.whatsapp)}">
+    <label>Horário</label><input id="lHor" value="${esc(l.horario)}" placeholder="Seg a sáb, 8h às 19h">
+    <label class="chk"><input type="checkbox" id="lDom" ${l.domiciliar ? "checked" : ""}> 🚗 Atende em casa</label>
+    <label class="chk"><input type="checkbox" id="l24" ${l.atende_24h ? "checked" : ""}> 🕐 Atende 24h</label>
+    <button onclick="salvarLoja()">Salvar</button></div>
+    <div class="card"><h3>Quem pode entrar aqui</h3>
+      ${(l.equipe || []).map((e) => `<div class="of"><div>${esc(e)}</div></div>`).join("")}
+      <p class="cinza" style="margin-bottom:0">Para colocar ou tirar alguém da equipe, fale com o Pet em Dia no WhatsApp.</p></div>`;
+}
+async function salvarLoja(){
+  let zap = $("#lZap").value.replace(/\D/g, "");
+  if (zap && !zap.startsWith("55")) zap = "55" + zap;
+  const dados = { nome: $("#lNome").value, descricao: $("#lDesc").value, endereco: $("#lEnd").value,
+    cidade: $("#lCidade").value, whatsapp: zap, horario: $("#lHor").value,
+    domiciliar: $("#lDom").checked, atende_24h: $("#l24").checked };
+  // Se mudou o endereço, acha o novo ponto no mapa.
+  if (dados.endereco.trim() && dados.endereco !== loja.endereco) {
+    try {
+      const q = encodeURIComponent(dados.endereco + (dados.cidade ? ", " + dados.cidade : ""));
+      const j = await (await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=" + q)).json();
+      if (j.length) { dados.lat = Number(j[0].lat); dados.lng = Number(j[0].lon); }
+      else avisar("Não achei esse endereço no mapa. Salvei, mas o alfinete ficou no lugar antigo.");
+    } catch (e) {}
+  }
+  const { error } = await sb.rpc("parceiro_salvar_loja", { p: dados });
+  if (error) return avisar(error.message);
+  const { data } = await sb.rpc("parceiro_minha_loja");
+  if (data) loja = data;
+  $("#nomeLoja").textContent = (loja.tipo === "veterinario" ? "🩺 " : "🏪 ") + loja.nome;
+  avisar("Dados salvos! ✅");
+}
+
+sb.auth.onAuthStateChange(() => iniciar());
+iniciar();
+</script>
+</body>
+</html>

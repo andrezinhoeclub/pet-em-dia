@@ -31,6 +31,7 @@ class _DescontosTelaState extends State<DescontosTela> {
   double? _raioKm = 15; // null = todos
   String _cidade = '';
   final _mapa = MapController();
+  final _vistos = <String>{}; // parceiros já contados como visita nesta tela
 
   @override
   void initState() {
@@ -249,6 +250,7 @@ class _DescontosTelaState extends State<DescontosTela> {
   Widget _cardLocal(Map<String, dynamic> p) {
     final km = _km(p);
     final vet = (p['tipo'] ?? 'petshop') == 'veterinario';
+    if (p['id'] != null && _vistos.add(p['id'].toString())) repo.registrarEvento(p['id'].toString(), 'visita');
     final ofertas = (p['ofertas'] as List? ?? []).cast<Map>();
     final zap = (p['whatsapp'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
     final temLocal = p['lat'] != null && p['lng'] != null;
@@ -322,6 +324,7 @@ class _DescontosTelaState extends State<DescontosTela> {
             if (zap.isNotEmpty)
               Expanded(
                 child: _botao('💬 WhatsApp', const Color(0xFF25D366), Cores.branco, null, () {
+                  repo.registrarEvento(p['id'].toString(), 'whatsapp');
                   launchUrl(
                       Uri.parse('https://wa.me/$zap'
                           '?text=${Uri.encodeComponent('Oi! Vim pelo app Pet em Dia 🐾')}'),
@@ -332,6 +335,7 @@ class _DescontosTelaState extends State<DescontosTela> {
             if (temLocal)
               Expanded(
                 child: _botao('🧭 Como chegar', Cores.branco, Cores.verde, Cores.verde, () {
+                  repo.registrarEvento(p['id'].toString(), 'rota');
                   launchUrl(
                       Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${p['lat']},${p['lng']}'),
                       mode: LaunchMode.externalApplication);
