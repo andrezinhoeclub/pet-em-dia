@@ -64,8 +64,8 @@ class _EditarPetTelaState extends State<EditarPetTela> {
     try {
       await repo.trocarFoto(pet.id, _fotoNova!);
       if (mounted) avisar(context, 'Foto trocada! 📸');
-    } catch (_) {
-      if (mounted) avisar(context, 'Não deu para trocar a foto. Confira a internet.', erro: true);
+    } catch (e) {
+      if (mounted) avisar(context, motivoErro(e, 'trocar a foto'), erro: true);
     } finally {
       if (mounted) setState(() => _salvando = false);
     }

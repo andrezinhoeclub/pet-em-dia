@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/pet.dart';
 import '../tema.dart';
@@ -181,4 +184,20 @@ class Vazio extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// Explica o erro de verdade (antes tudo virava "confira a internet").
+String motivoErro(Object e, String oQue) {
+  if (e is SocketException || e.toString().contains('SocketException') ||
+      e.toString().contains('ClientException')) {
+    return 'Não deu para $oQue: o celular está sem internet.';
+  }
+  if (e is StorageException) {
+    return 'Não deu para $oQue: o servidor recusou a foto (${e.message}). Mande print no suporte.';
+  }
+  if (e is PostgrestException) {
+    return 'Não deu para $oQue: ${e.message}';
+  }
+  final t = e.toString();
+  return 'Não deu para $oQue: ${t.length > 120 ? t.substring(0, 120) : t}';
 }

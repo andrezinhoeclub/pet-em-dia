@@ -158,38 +158,96 @@ class _Familia extends StatelessWidget {
           const Text('Se ninguém apertar "Já cuidei" em 30 min, avisamos o próximo da lista.',
               style: TextStyle(fontSize: 15, color: Colors.black54)),
           const SizedBox(height: 8),
-          ReorderableListView(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            buildDefaultDragHandles: estado.plus,
-            onReorder: (de, para) {
-              if (para > de) para--;
-              final m = fam.removeAt(de);
-              fam.insert(para, m);
-              repo.salvarOrdemFamilia(pet.id, fam);
-            },
-            children: [
-              for (var i = 0; i < fam.length; i++)
-                ListTile(
-                  key: ValueKey(fam[i].uid),
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    backgroundColor: Cores.laranja,
-                    child: Text('${i + 1}',
-                        style: const TextStyle(color: Cores.branco, fontWeight: FontWeight.w900)),
-                  ),
-                  title: Text(fam[i].nome.isEmpty ? 'Sem nome' : fam[i].nome,
-                      style: const TextStyle(fontSize: 18)),
-                  trailing: estado.plus ? const Icon(Icons.drag_handle) : null,
-                ),
-            ],
-          ),
+          for (var i = 0; i < fam.length; i++)
+            ListTile(
+              key: ValueKey(fam[i].uid),
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(
+                backgroundColor: Cores.laranja,
+                child: Text('${i + 1}',
+                    style: const TextStyle(color: Cores.branco, fontWeight: FontWeight.w900)),
+              ),
+              title: Text(
+                  '${fam[i].nome.isEmpty ? 'Sem nome' : fam[i].nome}'
+                  '${fam[i].uid == repo.uid ? ' (você)' : ''}',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              trailing: _menu(context, fam, i),
+            ),
           const SizedBox(height: 10),
           BotaoGrande('Compartilhar com a família',
               cor: Cores.verde, contorno: true, aoApertar: () => _convidar(context)),
         ]),
       ),
     );
+  }
+
+  /// Menu ⋮ de cada pessoa: mudar a ordem e remover/sair.
+  Widget? _menu(BuildContext context, List<MembroFamilia> fam, int i) {
+    final souDono = pet.donoUid == repo.uid;
+    final eu = fam[i].uid == repo.uid;
+    final ehDono = fam[i].uid == pet.donoUid;
+    final podeOrdenar = estado.plus && fam.length > 1;
+    final podeRemover = souDono && !ehDono;
+    final podeSair = eu && !ehDono;
+    if (!podeOrdenar && !podeRemover && !podeSair) return null;
+    return PopupMenuButton<String>(
+      icon: const Icon(Icons.more_vert, size: 30),
+      onSelected: (acao) => _acao(context, fam, i, acao),
+      itemBuilder: (_) => [
+        if (podeOrdenar && i > 0)
+          const PopupMenuItem(value: 'subir', child: Text('⬆️  Subir na lista', style: TextStyle(fontSize: 17))),
+        if (podeOrdenar && i < fam.length - 1)
+          const PopupMenuItem(value: 'descer', child: Text('⬇️  Descer na lista', style: TextStyle(fontSize: 17))),
+        if (podeRemover)
+          const PopupMenuItem(
+              value: 'remover',
+              child: Text('🗑️  Remover da família',
+                  style: TextStyle(fontSize: 17, color: Cores.vermelho, fontWeight: FontWeight.w800))),
+        if (podeSair)
+          const PopupMenuItem(
+              value: 'sair',
+              child: Text('🚪  Sair da família',
+                  style: TextStyle(fontSize: 17, color: Cores.vermelho, fontWeight: FontWeight.w800))),
+      ],
+    );
+  }
+
+  Future<void> _acao(BuildContext context, List<MembroFamilia> fam, int i, String acao) async {
+    if (acao == 'subir' || acao == 'descer') {
+      final para = acao == 'subir' ? i - 1 : i + 1;
+      final m = fam.removeAt(i);
+      fam.insert(para, m);
+      await repo.salvarOrdemFamilia(pet.id, fam);
+      return;
+    }
+    final nome = fam[i].nome.isEmpty ? 'essa pessoa' : fam[i].nome;
+    final sair = acao == 'sair';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(sair ? 'Sair da família do ${pet.nome}?' : 'Remover $nome?'),
+        content: Text(
+            sair
+                ? 'Você não vai mais ver o ${pet.nome} nem receber os avisos dele. Para voltar, precisa de um código novo.'
+                : '$nome não vai mais ver o ${pet.nome} nem receber os avisos dele.',
+            style: const TextStyle(fontSize: 17)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Cores.vermelho),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(sair ? 'Sair' : 'Remover')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await repo.removerFamiliar(pet.id, fam[i].uid);
+      await repo.recarregarPets();
+      if (context.mounted) avisar(context, sair ? 'Você saiu da família.' : '$nome foi removido(a).');
+    } catch (e) {
+      if (context.mounted) avisar(context, motivoErro(e, 'remover'), erro: true);
+    }
   }
 
   Future<void> _convidar(BuildContext context) async {

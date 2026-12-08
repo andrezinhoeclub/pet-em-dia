@@ -275,7 +275,7 @@ class Repositorio {
   Future<void> trocarFoto(String petId, File foto) async {
     final caminho = '$petId/foto-${DateTime.now().millisecondsSinceEpoch}.jpg';
     await _sb.storage.from('pets').upload(caminho, foto,
-        fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'));
+        fileOptions: const FileOptions(contentType: 'image/jpeg'));
     final url = _sb.storage.from('pets').getPublicUrl(caminho);
     await _gravar('pets', 'update', {'foto_url': url}, onde: {'id': petId}, soOnline: true);
   }
@@ -304,7 +304,7 @@ class Repositorio {
   Future<void> adicionarFotoCarteirinha(String petId, File foto) async {
     final caminho = '$petId/carteirinha-${DateTime.now().millisecondsSinceEpoch}.jpg';
     await _sb.storage.from('pets').upload(caminho, foto,
-        fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'));
+        fileOptions: const FileOptions(contentType: 'image/jpeg'));
     final url = _sb.storage.from('pets').getPublicUrl(caminho);
     final p = await _sb.from('pets').select('carteirinha_fotos').eq('id', petId).single();
     final lista = [...List<String>.from(p['carteirinha_fotos'] ?? const []), url];
@@ -334,9 +334,9 @@ class Repositorio {
       _gravar('pets', 'update', {'peso_kg': kg}, onde: {'id': petId});
 
   Future<String> _subirFoto(String petId, File foto) async {
-    final caminho = '$petId/foto.jpg';
+    final caminho = '$petId/foto-${DateTime.now().millisecondsSinceEpoch}.jpg';
     await _sb.storage.from('pets').upload(caminho, foto,
-        fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'));
+        fileOptions: const FileOptions(contentType: 'image/jpeg'));
     return _sb.storage.from('pets').getPublicUrl(caminho);
   }
 
@@ -467,6 +467,10 @@ class Repositorio {
           onde: {'pet_id': petId, 'user_id': fam[i].uid});
     }
   }
+
+  /// Tira alguém da família do pet (dono remove; convidado sai sozinho).
+  Future<void> removerFamiliar(String petId, String userId) => _gravar(
+      'membros_pet', 'delete', <String, dynamic>{}, onde: {'pet_id': petId, 'user_id': userId}, soOnline: true);
 
   // =====================================================================
   // PARCEIROS E CUPONS

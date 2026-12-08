@@ -201,14 +201,8 @@ class _DescontosTelaState extends State<DescontosTela> {
               Vazio(_tipo == 'veterinario' ? '🩺' : '🏷️',
                   'Ainda não temos ${_tipo == 'veterinario' ? 'veterinários' : 'petshops'} parceiros por aqui.\nEm breve!'),
             for (final p in parceiros) ...[
-              if ((p['ofertas'] as List? ?? []).isEmpty)
-                _cardOferta(p, const {})
-              else
-                for (final o in (p['ofertas'] as List).cast<Map>()) ...[
-                  _cardOferta(p, o),
-                  const SizedBox(height: 12),
-                ],
-              if ((p['ofertas'] as List? ?? []).isEmpty) const SizedBox(height: 12),
+              _cardLocal(p),
+              const SizedBox(height: 14),
             ],
           ]);
         },
@@ -237,75 +231,181 @@ class _DescontosTelaState extends State<DescontosTela> {
         ),
       );
 
-  Widget _cardOferta(Map<String, dynamic> p, Map o) {
+  /// Um cartão por lugar: nome em destaque e as promoções dele dentro.
+  Widget _cardLocal(Map<String, dynamic> p) {
     final km = _km(p);
+    final vet = (p['tipo'] ?? 'petshop') == 'veterinario';
+    final ofertas = (p['ofertas'] as List? ?? []).cast<Map>();
+    final zap = (p['whatsapp'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
+    final temLocal = p['lat'] != null && p['lng'] != null;
+    final etiquetas = [
+      if (p['atende_24h'] == true) '🕒 24h',
+      if (p['domiciliar'] == true) '🏠 Atende em casa',
+    ];
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      margin: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          color: Cores.verde,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Text('${vet ? '🩺' : '🏪'} ${p['nome']}',
+                    style: const TextStyle(
+                        fontSize: 22, fontWeight: FontWeight.w900, color: Cores.branco)),
+              ),
+              if (km != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8, top: 4),
+                  child: Text('📍 ${km.toStringAsFixed(1).replaceAll('.', ',')} km',
+                      style: const TextStyle(fontSize: 15, color: Cores.branco)),
+                ),
+            ]),
+            if ((p['descricao'] ?? '').toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text('${p['descricao']}',
+                    style: const TextStyle(fontSize: 15, color: Color(0xDDFFFFFF))),
+              ),
+            if (etiquetas.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final e in etiquetas)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: const Color(0x26FFFFFF), borderRadius: BorderRadius.circular(8)),
+                      child: Text(e, style: const TextStyle(fontSize: 13, color: Cores.branco)),
+                    ),
+                ]),
+              ),
+          ]),
+        ),
+        if (ofertas.isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text('Sem promoções no momento',
+                style: TextStyle(fontSize: 15, color: Colors.black45)),
+          )
+        else ...[
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 2),
+            child: Text('🏷️ PROMOÇÕES SÓ NO PET EM DIA',
+                style: TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFB55400))),
+          ),
+          for (var i = 0; i < ofertas.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+            _linhaOferta(p, ofertas[i]),
+          ],
+        ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+          child: Row(children: [
+            if (zap.isNotEmpty)
+              Expanded(
+                child: _botao('💬 WhatsApp', const Color(0xFF25D366), Cores.branco, null, () {
+                  launchUrl(
+                      Uri.parse('https://wa.me/$zap'
+                          '?text=${Uri.encodeComponent('Oi! Vim pelo app Pet em Dia 🐾')}'),
+                      mode: LaunchMode.externalApplication);
+                }),
+              ),
+            if (zap.isNotEmpty && temLocal) const SizedBox(width: 10),
+            if (temLocal)
+              Expanded(
+                child: _botao('🧭 Como chegar', Cores.branco, Cores.verde, Cores.verde, () {
+                  launchUrl(
+                      Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${p['lat']},${p['lng']}'),
+                      mode: LaunchMode.externalApplication);
+                }),
+              ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _botao(String texto, Color fundo, Color cor, Color? borda, VoidCallback aoApertar) =>
+      SizedBox(
+        height: 52,
+        child: TextButton(
+          onPressed: aoApertar,
+          style: TextButton.styleFrom(
+            backgroundColor: fundo,
+            foregroundColor: cor,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: borda == null ? BorderSide.none : BorderSide(color: borda, width: 2),
+            ),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(texto,
+                maxLines: 1, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          ),
+        ),
+      );
+
+  Widget _linhaOferta(Map<String, dynamic> p, Map o) {
     final de = o['precoDe'] as num?;
     final por = o['precoPor'] as num?;
     String reais(num v) => 'R\$ ${v.toStringAsFixed(v % 1 == 0 ? 0 : 2).replaceAll('.', ',')}';
     final chave = '${p['id']}-${o['id']}';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: Text('${o['titulo'] ?? p['nome']}',
-                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-            ),
-            if (km != null)
-              Text('${km.toStringAsFixed(1).replaceAll('.', ',')} km',
-                  style: const TextStyle(fontSize: 15, color: Colors.black54)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${o['titulo'] ?? 'Promoção'}',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, runSpacing: 4, children: [
+              if (de != null)
+                Text(reais(de),
+                    style: const TextStyle(
+                        fontSize: 14, decoration: TextDecoration.lineThrough, color: Colors.black45)),
+              if (por != null)
+                Text(reais(por),
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.w900, color: Cores.verdeOk)),
+              if (o['descontoPct'] != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                      color: const Color(0xFFFFF3E6), borderRadius: BorderRadius.circular(8)),
+                  child: Text('${o['descontoPct']}% OFF',
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFFB55400))),
+                ),
+            ]),
           ]),
-          Text([
-            if (o['titulo'] != null) '${p['nome']}',
-            if ((p['descricao'] ?? '').toString().isNotEmpty) '${p['descricao']}',
-            if (p['atende_24h'] == true) '24h',
-            if (p['domiciliar'] == true) 'Atende em casa',
-          ].join(' · '), style: const TextStyle(fontSize: 15, color: Colors.black54)),
-          const SizedBox(height: 6),
-          Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
-            if (de != null)
-              Text(reais(de),
-                  style: const TextStyle(
-                      fontSize: 15, decoration: TextDecoration.lineThrough, color: Colors.black45)),
-            if (por != null)
-              Text(reais(por),
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Cores.verdeOk)),
-            if (o['descontoPct'] != null) Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3E6), borderRadius: BorderRadius.circular(10)),
-              child: Text('${o['descontoPct']}% OFF só Pet em Dia',
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFFB55400))),
-            ),
-          ]),
-          const SizedBox(height: 12),
-          Row(children: [
-            if (o['id'] != null)
-              Expanded(
-                child: BotaoGrande('Pegar Cupom',
-                    altura: 56,
-                    carregando: _pegando == chave,
-                    aoApertar: () => _pegarCupom(p['id'], o)),
+        ),
+        if (o['id'] != null) ...[
+          const SizedBox(width: 8),
+          SizedBox(
+            height: 46,
+            child: FilledButton(
+              onPressed: _pegando == chave ? null : () => _pegarCupom(p['id'], o),
+              style: FilledButton.styleFrom(
+                backgroundColor: Cores.laranja,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-            if (o['id'] != null && (p['whatsapp'] ?? '').toString().isNotEmpty)
-              const SizedBox(width: 10),
-            if ((p['whatsapp'] ?? '').toString().isNotEmpty)
-              Expanded(
-                child: BotaoGrande('WhatsApp',
-                    icone: Icons.chat,
-                    altura: 56,
-                    cor: Cores.verde,
-                    contorno: true,
-                    aoApertar: () => launchUrl(
-                        Uri.parse('https://wa.me/${p['whatsapp'].toString().replaceAll(RegExp(r'\D'), '')}'
-                            '?text=${Uri.encodeComponent('Oi! Vim pelo app Pet em Dia 🐾')}'),
-                        mode: LaunchMode.externalApplication)),
-              ),
-          ]),
-        ]),
-      ),
+              child: _pegando == chave
+                  ? const SizedBox(
+                      width: 20, height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Cores.branco))
+                  : const Text('Pegar cupom',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ],
+      ]),
     );
   }
 }
