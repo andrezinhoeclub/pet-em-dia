@@ -114,9 +114,17 @@ class _DescontosTelaState extends State<DescontosTela> {
           var parceiros = (snap.data ?? [])
               .where((p) => (p['tipo'] ?? 'petshop') == (widget.filtro != null ? 'petshop' : _tipo))
               .toList();
+          var semOferta = false;
           if (widget.filtro != null) {
-            parceiros = parceiros.where((p) => (p['ofertas'] as List? ?? []).any((o) =>
-                '${o['categoria']} ${o['titulo']}'.toLowerCase().contains(widget.filtro!))).toList();
+            final alvo = _semAcento(widget.filtro!);
+            final comOferta = parceiros.where((p) => (p['ofertas'] as List? ?? []).any((o) =>
+                _semAcento('${o['categoria']} ${o['titulo']} ${o['descricao'] ?? ''}').contains(alvo))).toList();
+            // Se nenhum tem oferta desse item, mostra todos os petshops mesmo assim.
+            if (comOferta.isNotEmpty) {
+              parceiros = comOferta;
+            } else {
+              semOferta = true;
+            }
           }
           // Busca por cidade (ou bairro/endereço) tem prioridade sobre o raio.
           final busca = _cidade.trim().toLowerCase();
@@ -126,7 +134,7 @@ class _DescontosTelaState extends State<DescontosTela> {
                     .toLowerCase()
                     .contains(busca))
                 .toList();
-          } else if (_raioKm != null && _eu != null) {
+          } else if (widget.filtro == null && _raioKm != null && _eu != null) {
             parceiros = parceiros.where((p) => (_km(p) ?? 0) <= _raioKm!).toList();
           }
           parceiros.sort((a, b) => (_km(a) ?? 999).compareTo(_km(b) ?? 999));
@@ -197,6 +205,12 @@ class _DescontosTelaState extends State<DescontosTela> {
               ),
             ),
             const SizedBox(height: 14),
+            if (semOferta && parceiros.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text('Ainda sem promoção de ${widget.filtro} — veja os petshops parceiros:',
+                    style: const TextStyle(fontSize: 16, color: Colors.black54)),
+              ),
             if (snap.hasData && parceiros.isEmpty)
               Vazio(_tipo == 'veterinario' ? '🩺' : '🏷️',
                   'Ainda não temos ${_tipo == 'veterinario' ? 'veterinários' : 'petshops'} parceiros por aqui.\nEm breve!'),
@@ -407,5 +421,16 @@ class _DescontosTelaState extends State<DescontosTela> {
         ],
       ]),
     );
+  }
+
+  static String _semAcento(String t) {
+    const de = 'áàâãäéèêëíìîïóòôõöúùûüç';
+    const pa = 'aaaaaeeeeiiiiooooouuuuc';
+    final b = StringBuffer();
+    for (final c in t.toLowerCase().split('')) {
+      final i = de.indexOf(c);
+      b.write(i >= 0 ? pa[i] : c);
+    }
+    return b.toString();
   }
 }
