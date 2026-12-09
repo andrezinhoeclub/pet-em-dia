@@ -165,8 +165,8 @@ class _AvisosTelaState extends State<AvisosTela> {
                       Expanded(
                         child: Text(
                             escondidos > 0
-                                ? 'Histórico completo no Plus\n$escondidos aviso(s) da família e promoções guardados'
-                                : 'Histórico completo no Plus\nAvisos da família, remédios e promoções',
+                                ? 'Histórico de avisos no Plus\n$escondidos aviso(s) guardados para você'
+                                : 'Histórico de avisos no Plus\nPet achado, família, remédios e promoções',
                             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                       ),
                       const Icon(Icons.chevron_right),
@@ -174,8 +174,9 @@ class _AvisosTelaState extends State<AvisosTela> {
                   ),
                 ),
               const SizedBox(height: 8),
-              const Text('"Pet achado" fica guardado por 30 dias para todos.',
-                  textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Colors.black45)),
+              if (plus)
+                const Text('Os avisos ficam guardados por até 30 dias.',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Colors.black45)),
             ]),
           );
         },

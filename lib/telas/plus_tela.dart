@@ -86,6 +86,8 @@ class _PlusTelaState extends State<PlusTela> {
     ('🥣', 'Estoque de ração com aviso'),
     ('💬', 'Lembrete também no WhatsApp'),
     ('⏰', 'Lembretes ilimitados'),
+    ('🔔', 'Histórico de avisos (não perde nada)'),
+    ('📍', 'Promoções de parceiros perto de você'),
   ];
 
   @override

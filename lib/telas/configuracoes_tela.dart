@@ -214,10 +214,16 @@ class _ConfiguracoesTelaState extends State<ConfiguracoesTela> {
               secondary: const Text('🏷️', style: TextStyle(fontSize: 26)),
               title: const Text('Promoções perto de mim',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              subtitle: const Text('Até 1 aviso por semana de parceiros a até 10 km'),
-              value: snap.data?['avisos_promo'] != false,
+              subtitle: Text(estado.plus
+                  ? 'Até 1 aviso por semana de parceiros a até 10 km'
+                  : '🔒 Do Plus · avisos de parceiros a até 10 km'),
+              value: estado.plus && snap.data?['avisos_promo'] != false,
               activeThumbColor: Cores.laranja,
               onChanged: (v) async {
+                if (!estado.plus) {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const PlusTela()));
+                  return;
+                }
                 try {
                   await repo.mudarAvisosPromo(v);
                 } catch (e) {
