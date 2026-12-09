@@ -10,7 +10,7 @@ const supabaseChavePublica = 'sb_publishable_iBeMdU3hsikJ5wrg1x1G-A_30yBpCe7';
 
 /// Página que abre quando alguém escaneia o QR da plaquinha
 /// (fica no GitHub Pages, pasta docs/ do repositório).
-const urlBaseQr = 'https://andrezinhoeclub.github.io/pet-em-dia/achei';
+const urlBaseQr = 'https://petemdia.clicredes.com.br/achei';
 String urlDoQr(String qrId) => '$urlBaseQr?p=$qrId';
 
 /// WhatsApp comercial do Pet em Dia (só números, com 55 + DDD).
@@ -25,5 +25,5 @@ const precoPlaquinha = 'R\$ 49,90';
 const versaoApp = '1.0.2';
 
 /// Páginas públicas (GitHub Pages).
-const urlPrivacidade = 'https://andrezinhoeclub.github.io/pet-em-dia/privacidade';
-const urlExcluirConta = 'https://andrezinhoeclub.github.io/pet-em-dia/excluir-conta';
+const urlPrivacidade = 'https://petemdia.clicredes.com.br/privacidade';
+const urlExcluirConta = 'https://petemdia.clicredes.com.br/excluir-conta';

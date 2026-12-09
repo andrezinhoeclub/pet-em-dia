@@ -261,7 +261,7 @@ function modalParceiro(id){
       <label><input type="checkbox" id="pAtivo" style="width:auto" ${p.ativo ? "checked" : ""}> Ativo no app</label></div>
     <label>E-mails do Google da equipe (Área do Parceiro) — separe por vírgula</label>
     <input id="pEquipe" value="${esc(equipeP)}" placeholder="dono@gmail.com, balcao@gmail.com">
-    <div class="mini">Quem estiver aqui entra em <b>andrezinhoeclub.github.io/pet-em-dia/parceiro</b> para conferir cupons e publicar promoções.</div>
+    <div class="mini">Quem estiver aqui entra em <b>petemdia.clicredes.com.br/parceiro</b> para conferir cupons e publicar promoções.</div>
     <h3 style="margin-top:14px">Ofertas / descontos</h3><div id="ofertas">${ofertasP.map(linhaOferta).join("")}</div>
     <button class="o" onclick="document.getElementById('ofertas').insertAdjacentHTML('beforeend', linhaOferta())">+ Oferta</button>
     <div class="lin" style="margin-top:16px">
@@ -363,7 +363,7 @@ async function indicacoes(){
   }).join("");
   $("#conteudo").innerHTML = `<h2>Indicações dos clientes (${data.length})</h2>
     <div class="card"><table><tr><th>Lugar</th><th>Tipo</th><th>Cidade</th><th>WhatsApp</th><th>Quem indicou</th><th>Situação</th><th></th></tr>${linhas || "<tr><td colspan=7>Nenhuma indicação ainda.</td></tr>"}</table></div>
-    <p class="mini">Os clientes indicam pelo app em Configurações → Indicar vet ou petshop. As lojas pedem para entrar em <b>andrezinhoeclub.github.io/pet-em-dia/parceiro</b>.</p>`;
+    <p class="mini">Os clientes indicam pelo app em Configurações → Indicar vet ou petshop. As lojas pedem para entrar em <b>petemdia.clicredes.com.br/parceiro</b>.</p>`;
 }
 async function situacaoIndicacao(id, valor){
   const { error } = await sb.from("indicacoes").update({ situacao: valor }).eq("id", id);
