@@ -58,7 +58,7 @@ label{display:block;font-size:13px;color:#666;margin:10px 0 4px;font-weight:700}
 <div id="login">
   <img src="img/logo.png" width="110" height="110" alt="Pet em Dia">
   <h1>Pet em Dia · Administrador</h1>
-  <p id="msgLogin">Entre com o seu Google de administrador.</p>
+  <p id="msgLogin">Entre com o Google ou com e-mail e senha de administrador.</p>
   <button class="grande" onclick="entrar()">Entrar com Google</button>
 </div>
 
@@ -459,5 +459,6 @@ async function executarLimpeza(){
 sb.auth.onAuthStateChange(() => iniciar());
 iniciar();
 </script>
+<script src="login-senha.js"></script>
 </body>
 </html>
