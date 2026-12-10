@@ -112,7 +112,7 @@ class _PerdidoTelaState extends State<PerdidoTela> {
       await SharePlus.instance.share(ShareParams(
         files: [XFile(arq.path)],
         text: '🆘 PROCURA-SE: ${widget.pet.nome}. Visto por último: '
-            '${_local.text.isEmpty ? 'perto de casa' : _local.text}. Se viu, avise: ${urlDoQr(widget.pet.qrId ?? '')}',
+            '${_local.text.isEmpty ? 'perto de casa' : _local.text}. Se viu, avise: ${urlDoQr(widget.pet.qrId ?? '')} · @petemdia_app',
       ));
     } catch (e) {
       if (mounted) avisar(context, motivoErro(e, 'gerar o cartaz'), erro: true);
@@ -162,6 +162,7 @@ class _PerdidoTelaState extends State<PerdidoTela> {
           const SizedBox(height: 6),
           Text(urlDoQr(pet.qrId ?? '').replaceFirst('https://', ''),
               style: const TextStyle(fontSize: 13, color: Colors.black87, fontWeight: FontWeight.w700)),
+          const Text('Pet em Dia 🐾 @petemdia_app', style: TextStyle(fontSize: 12, color: Colors.black54)),
         ]),
       ),
     );

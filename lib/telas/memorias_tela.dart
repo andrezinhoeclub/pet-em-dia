@@ -97,7 +97,7 @@ class _MemoriasTelaState extends State<MemoriasTela> {
       final arq = File('${Directory.systemTemp.path}/memoria-${widget.pet.nome}.png');
       await arq.writeAsBytes(png!.buffer.asUint8List());
       await SharePlus.instance.share(ShareParams(
-          files: [XFile(arq.path)], text: '${_memoria().$2} 🐾 #PetEmDia @petemdia'));
+          files: [XFile(arq.path)], text: '${_memoria().$2} 🐾 #PetEmDia @petemdia_app'));
     } catch (e) {
       if (mounted) avisar(context, motivoErro(e, 'compartilhar'), erro: true);
     }
@@ -155,7 +155,7 @@ class _MemoriasTelaState extends State<MemoriasTela> {
                         child: Text(pet.ehCachorro ? '🐕' : '🐈', style: const TextStyle(fontSize: 70))),
               ),
               const SizedBox(height: 6),
-              const Text('Pet em Dia 🐾', style: TextStyle(fontSize: 13, color: Colors.black45)),
+              const Text('Pet em Dia 🐾 @petemdia_app', style: TextStyle(fontSize: 13, color: Colors.black45)),
             ]),
           ),
         ),
