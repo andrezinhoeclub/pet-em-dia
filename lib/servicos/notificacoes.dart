@@ -7,6 +7,9 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'package:url_launcher/url_launcher.dart';
+
+import '../config.dart';
 import '../models/lembrete.dart';
 import 'repositorio.dart';
 
@@ -61,7 +64,14 @@ class Notificacoes {
     if (!pushAtivo) return;
     // Tocou no aviso de promoção: abre a aba Parceiros.
     void abrir(RemoteMessage? m) {
-      if (m?.data['tipo'] == 'promo') abaPedida.value = 4;
+      if (m?.data['tipo'] != 'promo') return;
+      final ref = '${m!.data['parceiro_id'] ?? ''}';
+      if (ref.startsWith('PERDIDO:')) {
+        // Alerta de pet perdido de um vizinho: abre a página do pet.
+        launchUrl(Uri.parse(urlDoQr(ref.substring(8))), mode: LaunchMode.externalApplication);
+      } else {
+        abaPedida.value = 4;
+      }
     }
     FirebaseMessaging.onMessageOpenedApp.listen(abrir);
     FirebaseMessaging.instance.getInitialMessage().then(abrir);

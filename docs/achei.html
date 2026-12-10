@@ -17,6 +17,10 @@
   .card{background:#fff;border-radius:20px;padding:18px;margin-top:18px}
   input,textarea{width:100%;font-size:18px;padding:14px;border-radius:14px;border:1px solid #ddd;margin:6px 0;font-family:inherit}
   small{display:block;text-align:center;color:#777;margin-top:16px}
+  .sumido{background:#D32F2F;color:#fff;border-radius:16px;padding:14px;text-align:center;font-weight:800;font-size:18px;display:none;margin-top:10px}
+  .emerg{display:none}.emerg h3{margin:0 0 8px;color:#D32F2F}
+  .lin{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #eee;font-size:17px}.lin:last-child{border:0}
+  .lin b{text-align:right}
   .ok{background:#2E7D32;color:#fff;border-radius:16px;padding:16px;text-align:center;font-weight:800;display:none}
 </style>
 </head>
@@ -26,6 +30,7 @@
   <div id="foto" class="foto">🐾</div>
   <h1 id="titulo">Obrigado por me achar!</h1>
   <p>Se me achar, me devolve? Avise minha família agora 👇</p>
+  <div id="sumido" class="sumido"></div>
 
   <div class="card">
     <input id="nome" placeholder="Seu nome">
@@ -34,6 +39,7 @@
     <button id="enviar" class="btn">Avisar a família</button>
     <div id="ok" class="ok">Pronto! A família já foi avisada. 💚</div>
   </div>
+  <div id="emerg" class="card emerg"><h3>🚨 Saúde (para o veterinário)</h3><div id="linhas"></div></div>
   <small>O telefone do tutor fica protegido. A família recebe seu recado no app Pet em Dia.</small>
 </main>
 <script>
@@ -53,6 +59,19 @@
       const f = document.getElementById("foto");
       if (d.foto_url) { const img = document.createElement("img"); img.src = d.foto_url; img.className = "foto"; f.replaceWith(img); }
       else { f.textContent = d.especie === "gato" ? "🐈" : "🐕"; }
+      if (d.sumido) {
+        const s = document.getElementById("sumido");
+        const h = Math.max(1, Math.round((Date.now() - new Date(d.sumiu_em)) / 3600000));
+        s.textContent = "🆘 Estou sumido " + (h < 48 ? "há " + h + " h" : "há " + Math.round(h / 24) + " dias") +
+          (d.visto_em ? " · visto por último: " + d.visto_em : "") + ". Minha família está me procurando!";
+        s.style.display = "block";
+      }
+      const e = d.emergencia || {};
+      const nomes = { tipo_sangue: "Tipo sanguíneo", alergias: "Alergias", nao_pode: "Não pode tomar", remedio: "Remédio contínuo", vet_nome: "Veterinário", vet_fone: "Telefone do vet" };
+      const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const linhas = Object.keys(nomes).filter((k) => e[k]).map((k) =>
+        `<div class="lin"><span>${nomes[k]}</span><b>${k === "vet_fone" ? `<a href="tel:${esc(e[k]).replace(/[^\d+]/g, "")}">${esc(e[k])}</a>` : esc(e[k])}</b></div>`);
+      if (linhas.length) { document.getElementById("linhas").innerHTML = linhas.join(""); document.getElementById("emerg").style.display = "block"; }
     });
 
   document.getElementById("enviar").onclick = async () => {

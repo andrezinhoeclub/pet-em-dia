@@ -67,6 +67,13 @@ class Pet {
     return anos == 1 ? '1 ano' : '$anos anos';
   }
 
+  int get idadeMeses {
+    final hoje = DateTime.now();
+    var meses = (hoje.year - nascimento.year) * 12 + hoje.month - nascimento.month;
+    if (hoje.day < nascimento.day) meses--;
+    return meses < 0 ? 0 : meses;
+  }
+
   Map<String, dynamic> toMap() => {
         'id': id,
         'dono_id': donoUid,

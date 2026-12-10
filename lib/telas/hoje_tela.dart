@@ -10,7 +10,15 @@ import '../tema.dart';
 import '../widgets/comuns.dart';
 import '../servicos/notificacoes.dart';
 import 'avisos_tela.dart';
+import '../servicos/estado_app.dart';
 import 'configuracoes_tela.dart';
+import 'emergencia_tela.dart';
+import 'estoque_tela.dart';
+import 'memorias_tela.dart';
+import 'perdido_tela.dart';
+import 'peso_tela.dart';
+import 'plus_tela.dart';
+import 'sintomas_tela.dart';
 import 'qr_perdido_tela.dart';
 
 /// TELA 1 — Início / Hoje.
@@ -98,6 +106,8 @@ class HojeTela extends StatelessWidget {
                   contorno: true,
                   aoApertar: () => Navigator.push(context,
                       MaterialPageRoute(builder: (_) => QrPerdidoTela(pet: pet)))),
+              const SizedBox(height: 18),
+              MaisCuidados(pet: pet),
             ]);
           },
         ),
@@ -240,5 +250,65 @@ class _GuiaPrimeiroUsoState extends State<GuiaPrimeiroUso> {
         ]),
       ),
     );
+  }
+}
+
+/// Atalhos dos cuidados extras. Emergência é para todos; o resto é do Plus.
+class MaisCuidados extends StatelessWidget {
+  final Pet pet;
+  const MaisCuidados({super.key, required this.pet});
+
+  @override
+  Widget build(BuildContext context) {
+    final itens = <(String, String, bool, Widget Function())>[
+      ('🆘', 'Meu pet sumiu!', true, () => PerdidoTela(pet: pet)),
+      ('🚨', 'Emergência', false, () => EmergenciaTela(pet: pet)),
+      ('⚖️', 'Peso', true, () => PesoTela(pet: pet)),
+      ('🤒', 'Diário de saúde', true, () => SintomasTela(pet: pet)),
+      ('📦', 'Estoque e gastos', true, () => EstoqueTela(pet: pet)),
+      ('📅', 'Memórias e viagem', true, () => MemoriasTela(pet: pet)),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Mais cuidados',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Cores.verde)),
+      const SizedBox(height: 10),
+      GridView.count(
+        crossAxisCount: 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 0.95,
+        children: [
+          for (final i in itens)
+            Material(
+              color: i.$1 == '🆘' ? const Color(0xFFFFEBEE) : Cores.branco,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => (i.$3 && !estado.plus) ? const PlusTela() : i.$4())),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text(i.$1, style: const TextStyle(fontSize: 34)),
+                    const SizedBox(height: 4),
+                    Text(i.$2,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: i.$1 == '🆘' ? const Color(0xFFD32F2F) : Cores.verde)),
+                    if (i.$3 && !estado.plus)
+                      const Text('🔒 Plus', style: TextStyle(fontSize: 12, color: Colors.black45)),
+                  ]),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ]);
   }
 }
