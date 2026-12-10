@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../logica/racas.dart';
 import '../logica/status.dart';
 import '../models/lembrete.dart';
 import '../models/pet.dart';
@@ -13,19 +12,127 @@ import 'avisos_tela.dart';
 import '../servicos/estado_app.dart';
 import 'configuracoes_tela.dart';
 import 'emergencia_tela.dart';
-import 'estoque_tela.dart';
-import 'memorias_tela.dart';
 import 'perdido_tela.dart';
-import 'peso_tela.dart';
 import 'plus_tela.dart';
-import 'sintomas_tela.dart';
-import 'qr_perdido_tela.dart';
 
 /// TELA 1 — Início / Hoje.
 class HojeTela extends StatelessWidget {
   final Pet pet;
+  final List<Pet> pets;
   final void Function(int aba) irPara;
-  const HojeTela({super.key, required this.pet, required this.irPara});
+  const HojeTela({super.key, required this.pet, this.pets = const [], required this.irPara});
+
+  Widget _trocaPet() => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final p in pets)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Material(
+                  color: Cores.branco,
+                  shape: StadiumBorder(
+                      side: BorderSide(color: p.id == pet.id ? Cores.laranja : Colors.transparent, width: 2.5)),
+                  child: InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: () => estado.escolherPet(p.id),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
+                      child: Row(children: [
+                        ClipOval(child: SizedBox(width: 38, height: 38, child: FotoPet(p, tamanho: 38))),
+                        const SizedBox(width: 8),
+                        Text(p.nome,
+                            style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: p.id == pet.id ? Cores.verde : Colors.black54)),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      );
+
+  Widget _atalho(BuildContext context, String texto, Color fundo, bool contorno, Widget Function() tela) =>
+      Material(
+        color: fundo,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: contorno ? const BorderSide(color: Color(0xFFD32F2F), width: 2) : BorderSide.none),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => tela())),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(texto,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFFD32F2F))),
+          ),
+        ),
+      );
+
+  Widget _hojePara(BuildContext context, List<ItemStatus> itens) {
+    Color cor(NivelStatus n) => switch (n) {
+          NivelStatus.ok => Cores.verdeOk,
+          NivelStatus.aviso => const Color(0xFFFFA000),
+          NivelStatus.alerta => Cores.vermelho,
+        };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      decoration: BoxDecoration(color: Cores.branco, borderRadius: BorderRadius.circular(22)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Hoje para o ${pet.nome}',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Cores.verde)),
+        const SizedBox(height: 4),
+        if (itens.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text('Cadastre vacinas e lembretes para o app cuidar com você. 🐾',
+                style: TextStyle(fontSize: 16, color: Colors.black54)),
+          ),
+        for (final i in itens.take(3))
+          InkWell(
+            onTap: () => irPara(i.aba),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(children: [
+                Container(width: 14, height: 14, decoration: BoxDecoration(color: cor(i.nivel), shape: BoxShape.circle)),
+                const SizedBox(width: 12),
+                Expanded(child: Text(i.texto, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+                if (i.lembrete != null)
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: Cores.laranja,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        visualDensity: VisualDensity.compact),
+                    onPressed: () async {
+                      try {
+                        await repo.jaDei(pet.id, i.lembrete!, estado.nomeUsuario);
+                        if (context.mounted) avisar(context, 'Anotado! 🐾');
+                      } catch (e) {
+                        if (context.mounted) avisar(context, motivoErro(e, 'marcar'), erro: true);
+                      }
+                    },
+                    child: const Text('Já cuidei', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+              ]),
+            ),
+          ),
+        if (itens.length > 3)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => _oQueFalta(context, itens),
+              child: Text('Ver tudo (${itens.length}) ›',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFFB55400))),
+            ),
+          ),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,49 +172,27 @@ class HojeTela extends StatelessWidget {
           stream: repo.lembretes(pet.id),
           builder: (context, sl) {
             final itens = calcularStatus(sv.data ?? [], sl.data ?? []);
-            final avisos = avisosDaRaca(pet.raca, pet.pesoKg, pet.ehCachorro);
             return ListView(padding: const EdgeInsets.all(16), children: [
+              if (pets.length > 1) _trocaPet(),
               _cabecalho(),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               GuiaPrimeiroUso(
                 temCuidado: (sv.data ?? []).isNotEmpty || (sl.data ?? []).isNotEmpty,
                 temFamilia: pet.familia.length > 1,
                 irPara: irPara,
               ),
-              for (final i in itens.take(3)) ...[
-                CardStatus(i.nivel, i.texto, aoTocar: () => irPara(i.aba)),
-                const SizedBox(height: 10),
-              ],
-              if (itens.length > 3)
-                TextButton(
-                  onPressed: () => irPara(3),
-                  child: Text('Ver mais ${itens.length - 3} itens',
-                      style: const TextStyle(fontSize: 17)),
+              Row(children: [
+                Expanded(
+                  child: _atalho(context, '🆘 Sumiu', const Color(0xFFFFEBEE), false,
+                      () => estado.plus ? PerdidoTela(pet: pet) : const PlusTela()),
                 ),
-              for (final a in avisos)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                        color: const Color(0xFFFFF8E1),
-                        borderRadius: BorderRadius.circular(14)),
-                    child: Text('⚠️ $a',
-                        style: const TextStyle(fontSize: 15, color: Color(0xFF6B5200))),
-                  ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _atalho(context, '🚨 Emergência', Cores.branco, true, () => EmergenciaTela(pet: pet)),
                 ),
-              const SizedBox(height: 14),
-              BotaoGrande('O que falta hoje?',
-                  altura: 88, aoApertar: () => _oQueFalta(context, itens)),
+              ]),
               const SizedBox(height: 12),
-              BotaoGrande('Plaquinha QR de perdido',
-                  icone: Icons.qr_code_2,
-                  cor: Cores.verde,
-                  contorno: true,
-                  aoApertar: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => QrPerdidoTela(pet: pet)))),
-              const SizedBox(height: 18),
-              MaisCuidados(pet: pet),
+              _hojePara(context, itens),
             ]);
           },
         ),
@@ -118,7 +203,7 @@ class HojeTela extends StatelessWidget {
   Widget _cabecalho() => ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: SizedBox(
-          height: 220,
+          height: 150,
           child: Stack(fit: StackFit.expand, children: [
             FotoPet(pet, tamanho: 600, redonda: false),
             const DecoratedBox(
@@ -148,17 +233,17 @@ class HojeTela extends StatelessWidget {
       );
 
   void _oQueFalta(BuildContext context, List<ItemStatus> itens) {
-    final hoje = itens.where((i) => i.fazHoje).toList();
+    final hoje = itens;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('Hoje para o ${pet.nome}',
+            Text('Tudo do ${pet.nome}',
                 style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
             const SizedBox(height: 16),
             if (hoje.isEmpty)
@@ -253,62 +338,3 @@ class _GuiaPrimeiroUsoState extends State<GuiaPrimeiroUso> {
   }
 }
 
-/// Atalhos dos cuidados extras. Emergência é para todos; o resto é do Plus.
-class MaisCuidados extends StatelessWidget {
-  final Pet pet;
-  const MaisCuidados({super.key, required this.pet});
-
-  @override
-  Widget build(BuildContext context) {
-    final itens = <(String, String, bool, Widget Function())>[
-      ('🆘', 'Meu pet sumiu!', true, () => PerdidoTela(pet: pet)),
-      ('🚨', 'Emergência', false, () => EmergenciaTela(pet: pet)),
-      ('⚖️', 'Peso', true, () => PesoTela(pet: pet)),
-      ('🤒', 'Diário de saúde', true, () => SintomasTela(pet: pet)),
-      ('📦', 'Estoque e gastos', true, () => EstoqueTela(pet: pet)),
-      ('📅', 'Memórias e viagem', true, () => MemoriasTela(pet: pet)),
-    ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Mais cuidados',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Cores.verde)),
-      const SizedBox(height: 10),
-      GridView.count(
-        crossAxisCount: 3,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 0.95,
-        children: [
-          for (final i in itens)
-            Material(
-              color: i.$1 == '🆘' ? const Color(0xFFFFEBEE) : Cores.branco,
-              borderRadius: BorderRadius.circular(18),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => (i.$3 && !estado.plus) ? const PlusTela() : i.$4())),
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text(i.$1, style: const TextStyle(fontSize: 34)),
-                    const SizedBox(height: 4),
-                    Text(i.$2,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                            color: i.$1 == '🆘' ? const Color(0xFFD32F2F) : Cores.verde)),
-                    if (i.$3 && !estado.plus)
-                      const Text('🔒 Plus', style: TextStyle(fontSize: 12, color: Colors.black45)),
-                  ]),
-                ),
-              ),
-            ),
-        ],
-      ),
-    ]);
-  }
-}

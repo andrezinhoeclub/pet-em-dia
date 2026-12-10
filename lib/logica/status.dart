@@ -8,7 +8,8 @@ class ItemStatus {
   final String texto;
   final int aba; // para onde levar ao tocar (2 = carteirinha, 3 = lembretes)
   final bool fazHoje; // entra no "O que falta hoje?"
-  ItemStatus(this.nivel, this.texto, this.aba, {this.fazHoje = false});
+  final Lembrete? lembrete; // dá para marcar "Já cuidei" direto da tela Hoje
+  ItemStatus(this.nivel, this.texto, this.aba, {this.fazHoje = false, this.lembrete});
 }
 
 int _diasAte(DateTime d) {
@@ -61,8 +62,8 @@ List<ItemStatus> calcularStatus(List<Vacina> vacinas, List<Lembrete> lembretes) 
             int.parse(p.length > 1 ? p[1] : '0'));
         itens.add(agora.isAfter(hora)
             ? ItemStatus(NivelStatus.alerta, '$nome das ${l.horario} não foi dado', 3,
-                fazHoje: true)
-            : ItemStatus(NivelStatus.aviso, '$nome às ${l.horario}', 3, fazHoje: true));
+                fazHoje: true, lembrete: l)
+            : ItemStatus(NivelStatus.aviso, '$nome às ${l.horario}', 3, fazHoje: true, lembrete: l));
       case TipoLembrete.racao:
         final d = l.diasDeRacao;
         if (d == null) break;
@@ -77,10 +78,10 @@ List<ItemStatus> calcularStatus(List<Vacina> vacinas, List<Lembrete> lembretes) 
         if (l.proximaData == null) break;
         final n = _diasAte(l.proximaData!);
         if (n < 0) {
-          itens.add(ItemStatus(NivelStatus.alerta, '$nome atrasado', 3, fazHoje: true));
+          itens.add(ItemStatus(NivelStatus.alerta, '$nome atrasado', 3, fazHoje: true, lembrete: l));
         } else if (n <= 7) {
           itens.add(ItemStatus(NivelStatus.aviso, '$nome vence ${_emDias(n)}', 3,
-              fazHoje: n == 0));
+              fazHoje: n == 0, lembrete: n == 0 ? l : null));
         } else {
           itens.add(ItemStatus(NivelStatus.ok, '$nome em dia', 3));
         }

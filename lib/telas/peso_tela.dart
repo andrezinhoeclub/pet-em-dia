@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../logica/racas.dart';
 import '../models/pet.dart';
 import '../servicos/cuidados.dart';
 import '../tema.dart';
@@ -128,6 +129,13 @@ class _PesoTelaState extends State<PesoTela> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(color: const Color(0xFFFFF3E6), borderRadius: BorderRadius.circular(16)),
                   child: Text(alerta, style: const TextStyle(fontSize: 16)),
+                ),
+              for (final a in avisosDaRaca(widget.pet.raca, widget.pet.pesoKg, widget.pet.ehCachorro))
+                Container(
+                  margin: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF8E1), borderRadius: BorderRadius.circular(14)),
+                  child: Text('💡 $a', style: const TextStyle(fontSize: 15, color: Color(0xFF6B5200))),
                 ),
               const SizedBox(height: 14),
               for (final p in l.reversed)

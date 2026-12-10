@@ -152,7 +152,7 @@ class _ShellState extends State<Shell> {
         final pet = widget.pets.firstWhere((p) => p.id == estado.petAtivoId,
             orElse: () => widget.pets.first);
         final telas = [
-          HojeTela(pet: pet, irPara: (i) => setState(() => _aba = i)),
+          HojeTela(pet: pet, pets: widget.pets, irPara: (i) => setState(() => _aba = i)),
           MeusPetsTela(pets: widget.pets, guardados: widget.todos.where((p) => !p.ativo).toList(), aoEscolher: () => setState(() => _aba = 0)),
           CarteirinhaTela(pet: pet),
           LembretesTela(pet: pet),

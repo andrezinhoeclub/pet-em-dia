@@ -9,6 +9,11 @@ import '../widgets/comuns.dart';
 import 'adicionar_pet_tela.dart';
 import 'configuracoes_tela.dart';
 import 'editar_pet_tela.dart';
+import 'estoque_tela.dart';
+import 'memorias_tela.dart';
+import 'peso_tela.dart';
+import 'qr_perdido_tela.dart';
+import 'sintomas_tela.dart';
 import 'plus_tela.dart';
 
 /// TELA 2 — Meus Pets.
@@ -56,12 +61,7 @@ class MeusPetsTela extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            BotaoGrande('Editar ${ativo.nome}',
-                icone: Icons.edit,
-                cor: Cores.verde,
-                contorno: true,
-                aoApertar: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => EditarPetTela(pet: ativo)))),
+            _CuidadosDoPet(pet: ativo),
             const SizedBox(height: 12),
             BotaoGrande('+ Adicionar Pet', aoApertar: () {
               if (!estado.plus && pets.length >= Limites.petsGratis) {
@@ -261,5 +261,47 @@ class _Familia extends StatelessWidget {
         'Baixe o app, entre com o Google e, na tela "Como você quer começar?", '
         'digite o código: $codigo\n'
         '(Se já usa o app: ⚙️ Configurações → "Recebi um código da família")');
+  }
+}
+
+/// "Cuidados do Thor": tudo do pet escolhido num lugar só.
+class _CuidadosDoPet extends StatelessWidget {
+  final Pet pet;
+  const _CuidadosDoPet({required this.pet});
+
+  @override
+  Widget build(BuildContext context) {
+    final itens = <(String, String, String, bool, Widget Function())>[
+      ('⚖️', 'Peso', pet.pesoKg > 0 ? '${pet.pesoKg.toStringAsFixed(1).replaceAll('.', ',')} kg' : '', true,
+          () => PesoTela(pet: pet)),
+      ('🤒', 'Diário de saúde', '', true, () => SintomasTela(pet: pet)),
+      ('📦', 'Estoque e gastos', '', true, () => EstoqueTela(pet: pet)),
+      ('📅', 'Memórias e viagem', '', true, () => MemoriasTela(pet: pet)),
+      ('🏷️', 'Plaquinha QR', '', false, () => QrPerdidoTela(pet: pet)),
+      ('✏️', 'Editar ${pet.nome}', '', false, () => EditarPetTela(pet: pet)),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+      decoration: BoxDecoration(color: Cores.branco, borderRadius: BorderRadius.circular(22)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Cuidados do ${pet.nome}',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Cores.verde)),
+        for (final i in itens)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Text(i.$1, style: const TextStyle(fontSize: 24)),
+            title: Text(i.$2, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (i.$4 && !estado.plus)
+                const Text('🔒 Plus', style: TextStyle(fontSize: 13, color: Colors.black45))
+              else if (i.$3.isNotEmpty)
+                Text(i.$3, style: const TextStyle(fontSize: 15, color: Colors.black54)),
+              const Icon(Icons.chevron_right),
+            ]),
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => (i.$4 && !estado.plus) ? const PlusTela() : i.$5())),
+          ),
+      ]),
+    );
   }
 }
