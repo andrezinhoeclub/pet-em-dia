@@ -75,6 +75,9 @@
       const email = document.getElementById("ls-email2").value.trim();
       if (!email.includes("@")) return (document.getElementById("ls-msg2").textContent = "Digite um e-mail válido.");
       document.getElementById("ls-msg2").textContent = "Enviando…";
+      const { data: liberado } = await sb.rpc("email_liberado", { p_email: email });
+      if (!liberado) return (document.getElementById("ls-msg2").textContent =
+        "Este e-mail ainda não foi liberado. Entre com o Google e toque em \"Quero ser parceiro\", ou fale com o Pet em Dia.");
       const { error } = await sb.auth.signInWithOtp({
         email, options: { shouldCreateUser: true, emailRedirectTo: pagina + "?senha=1" },
       });
