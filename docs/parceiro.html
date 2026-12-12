@@ -96,7 +96,8 @@ button.mini{width:auto;padding:7px 12px;font-size:14px;margin:0}
 // Endereço e chave PÚBLICA do Supabase (nunca a secret).
 const sb = supabase.createClient(
   "https://zhntqdaffqjxxsugbxpy.supabase.co",
-  "sb_publishable_iBeMdU3hsikJ5wrg1x1G-A_30yBpCe7"
+  "sb_publishable_iBeMdU3hsikJ5wrg1x1G-A_30yBpCe7",
+  { auth: { storageKey: "petemdia-parceiro" } }   // login separado do admin
 );
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -139,6 +140,10 @@ function queroSer(email){
     <div class="card"><h3>É grátis para começar 🐾</h3>
       <p class="cinza">Sua loja aparece no mapa do app para tutores de cães e gatos da sua região, com suas promoções e um botão direto para o seu WhatsApp.</p>
       <p class="cinza">Este e-mail (<b>${esc(email)}</b>) ainda não está ligado a nenhuma loja. Preencha abaixo que a gente chama você no WhatsApp para ativar.</p></div>
+    <div class="card" style="border:2px solid #FF7A00">
+      <h3>Já é parceiro?</h3>
+      <p class="cinza">Você entrou como <b>${esc(email)}</b>. Se a sua loja usa outro e-mail, entre com ele.</p>
+      <button onclick="sair()">🔄 Entrar com outra conta</button></div>
     <div class="card">
       <label>Sou</label><select id="qTipo"><option value="petshop">🏪 Petshop</option><option value="veterinario">🩺 Veterinário / Clínica</option></select>
       <label>Nome da loja ou clínica</label><input id="qNome">
