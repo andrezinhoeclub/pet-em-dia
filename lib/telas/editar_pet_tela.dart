@@ -104,12 +104,12 @@ class _EditarPetTelaState extends State<EditarPetTela> {
   /// Guardar: faleceu ou foi doado. Histórico fica, avisos param.
   Future<void> _guardar(String status) async {
     final texto = status == 'faleceu'
-        ? 'Sentimos muito pelo ${pet.nome}. 🌈\n\nOs avisos dele vão parar, e a carteirinha e o histórico ficam guardados em "Pets que partiram".'
-        : 'O ${pet.nome} vai para "Pets que partiram". Os avisos param e o histórico fica guardado.';
+        ? 'Sentimos muito ${pet.peloNome}. 🌈\n\nOs avisos ${pet.dele} vão parar, e a carteirinha e o histórico ficam guardados em "Pets que partiram".'
+        : '${pet.ONome} vai para "Pets que partiram". Os avisos param e o histórico fica guardado.';
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(status == 'faleceu' ? 'O ${pet.nome} faleceu' : 'O ${pet.nome} foi doado'),
+        title: Text(status == 'faleceu' ? '${pet.ONome} faleceu' : '${pet.ONome} foi ${pet.g('doado', 'doada')}'),
         content: Text(texto, style: const TextStyle(fontSize: 17)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
@@ -145,7 +145,7 @@ class _EditarPetTelaState extends State<EditarPetTela> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Excluir o ${pet.nome} de vez?'),
+        title: Text('Excluir ${pet.oNome} de vez?'),
         content: const Text(
             '⚠️ Todo o histórico será APAGADO e não dá para recuperar:\n\n'
             '• carteirinha de vacinas\n• lembretes e remédios\n• foto e plaquinha QR\n\n'
@@ -167,7 +167,7 @@ class _EditarPetTelaState extends State<EditarPetTela> {
       Notificacoes.sincronizar();
       estado.escolherPet(null);
       if (mounted) {
-        avisar(context, '${pet.nome} foi excluído.');
+        avisar(context, '${pet.nome} foi ${pet.g('excluído', 'excluída')}.');
         Navigator.pop(context);
       }
     } on LimitePlano catch (e) {
@@ -215,8 +215,8 @@ class _EditarPetTelaState extends State<EditarPetTela> {
           const SizedBox(height: 8),
           if (!pet.ativo) ...[
             _aviso(pet.status == 'faleceu'
-                ? '🌈 O ${pet.nome} está em "Pets que partiram". O histórico está guardado.'
-                : '🏠 O ${pet.nome} foi doado. O histórico está guardado.'),
+                ? '🌈 ${pet.ONome} está em "Pets que partiram". O histórico está guardado.'
+                : '🏠 ${pet.ONome} foi ${pet.g('doado', 'doada')}. O histórico está guardado.'),
           ],
           _bloqueado(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _rotulo('Nome'),

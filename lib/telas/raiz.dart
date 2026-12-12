@@ -96,6 +96,7 @@ class _RaizState extends State<Raiz> with WidgetsBindingObserver {
         if (_temPermissao == false) {
           return PermissaoTela(
             nomePet: pets.first.nome,
+            femea: pets.first.femea,
             aoAtivar: () {
               setState(() => _temPermissao = true);
               Notificacoes.sincronizar();

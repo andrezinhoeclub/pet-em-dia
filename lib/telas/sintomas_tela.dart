@@ -184,7 +184,7 @@ class _NovoSintomaState extends State<_NovoSintoma> {
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text('O que o ${widget.pet.nome} teve?',
+          Text('O que ${widget.pet.oNome} teve?',
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Cores.verde)),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [

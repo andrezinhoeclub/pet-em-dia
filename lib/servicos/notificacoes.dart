@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../models/lembrete.dart';
+import '../models/pet.dart';
 import 'repositorio.dart';
 
 /// Avisos do Pet em Dia.
@@ -153,7 +154,7 @@ class Notificacoes {
         if (v.dataAplicada != null || v.dataPrevista == null) continue;
         await _agendarEvento(
           chave: 'vac-${pet.id}-${v.id}',
-          pet: pet.nome,
+          pet: pet,
           oque: 'vacina ${v.nome} (${v.dose})',
           data: v.dataPrevista!,
         );
@@ -162,14 +163,14 @@ class Notificacoes {
       for (final l in lembretes) {
         switch (l.tipo) {
           case TipoLembrete.remedio:
-            if (l.horario != null) await _agendarDiario(pet.nome, l);
+            if (l.horario != null) await _agendarDiario(pet, l);
           case TipoLembrete.racao:
             final dias = l.diasDeRacao;
             if (dias != null) {
               final quando = DateTime.now().add(Duration(days: (dias - 4).clamp(0, 999)));
               await _agendar(
                 id: _id('rac-${pet.id}-${l.id}'),
-                titulo: 'Ração do ${pet.nome} acabando',
+                titulo: 'Ração ${pet.doNome} acabando',
                 corpo: 'Faltam uns 4 dias de ração. Que tal pedir agora?',
                 quando: DateTime(quando.year, quando.month, quando.day, 10),
               );
@@ -178,7 +179,7 @@ class Notificacoes {
             if (l.proximaData != null) {
               await _agendarEvento(
                 chave: 'lem-${pet.id}-${l.id}',
-                pet: pet.nome,
+                pet: pet,
                 oque: l.tipo.rotulo.toLowerCase(),
                 data: l.proximaData!,
               );
@@ -191,28 +192,28 @@ class Notificacoes {
   /// 7 dias antes, 1 dia antes, no dia, 2 dias depois. Sempre às 9h.
   static Future<void> _agendarEvento({
     required String chave,
-    required String pet,
+    required Pet pet,
     required String oque,
     required DateTime data,
   }) async {
     final dia = DateTime(data.year, data.month, data.day, 9);
     final etapas = <(int, String, String)>[
-      (-7, 'Daqui a 7 dias', 'O $pet tem $oque daqui a uma semana.'),
-      (-1, 'Amanhã!', 'Amanhã o $pet tem $oque.'),
-      (0, 'É hoje!', 'Hoje o $pet tem $oque.'),
-      (2, 'Atrasado', 'O $pet está com $oque atrasado. Marque no app quando fizer.'),
+      (-7, 'Daqui a 7 dias', '${pet.ONome} tem $oque daqui a uma semana.'),
+      (-1, 'Amanhã!', 'Amanhã ${pet.oNome} tem $oque.'),
+      (0, 'É hoje!', 'Hoje ${pet.oNome} tem $oque.'),
+      (2, 'Atrasado', '${pet.ONome} está com $oque atrasado. Marque no app quando fizer.'),
     ];
     for (final (offset, titulo, corpo) in etapas) {
       await _agendar(
         id: _id('$chave$offset'),
-        titulo: '$titulo · $pet',
+        titulo: '$titulo · ${pet.nome}',
         corpo: corpo,
         quando: dia.add(Duration(days: offset)),
       );
     }
   }
 
-  static Future<void> _agendarDiario(String pet, Lembrete l) async {
+  static Future<void> _agendarDiario(Pet pet, Lembrete l) async {
     final p = l.horario!.split(':');
     final agora = tz.TZDateTime.now(tz.local);
     var quando = tz.TZDateTime(tz.local, agora.year, agora.month, agora.day,
@@ -220,7 +221,7 @@ class Notificacoes {
     if (quando.isBefore(agora)) quando = quando.add(const Duration(days: 1));
     await _local.zonedSchedule(
       id: _id('rem-${l.id}'),
-      title: 'Hora do remédio do $pet 💊',
+      title: 'Hora do remédio ${pet.doNome} 💊',
       body: '${l.titulo}. Abra o app e aperte "Já cuidei 🐾".',
       scheduledDate: quando,
       notificationDetails: _detalhes,

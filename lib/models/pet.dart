@@ -33,6 +33,17 @@ class Pet {
   final List<String> carteirinhaFotos; // fotos da carteirinha de papel
   final List<String> carteirinhaLinks; // carteirinha online (site da clínica)
 
+  // ---- Português certinho: "o Thor" / "a Mel" (usa o sexo cadastrado) ----
+  bool get femea => sexo == 'femea';
+  /// Escolhe a palavra conforme o sexo: pet.g('salvo', 'salva').
+  String g(String macho, String femea) => this.femea ? femea : macho;
+  String get oNome => '${g('o', 'a')} $nome'; // o Thor / a Mel
+  String get ONome => '${g('O', 'A')} $nome'; // O Thor / A Mel
+  String get doNome => '${g('do', 'da')} $nome'; // do Thor / da Mel
+  String get peloNome => '${g('pelo', 'pela')} $nome';
+  String get ele => g('ele', 'ela');
+  String get dele => g('dele', 'dela');
+
   Pet({
     required this.id,
     required this.donoUid,

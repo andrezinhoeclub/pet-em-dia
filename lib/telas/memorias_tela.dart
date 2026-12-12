@@ -76,17 +76,17 @@ class _MemoriasTelaState extends State<MemoriasTela> {
     final n = pet.nascimento;
     if (n.month == hoje.month && n.day == hoje.day && hoje.year > n.year) {
       final anos = hoje.year - n.year;
-      return ('🎂', 'Hoje o ${pet.nome} faz $anos ${anos == 1 ? 'ano' : 'anos'}!');
+      return ('🎂', 'Hoje ${pet.oNome} faz $anos ${anos == 1 ? 'ano' : 'anos'}!');
     }
     final aplicadas = _vacinas.where((v) => v.dataAplicada != null).toList()
       ..sort((a, b) => a.dataAplicada!.compareTo(b.dataAplicada!));
     if (aplicadas.isNotEmpty) {
       final p = aplicadas.first;
-      return ('💉', 'Há ${_tempo(hoje.difference(p.dataAplicada!))}, o ${pet.nome} tomou a primeira vacina (${p.nome}).');
+      return ('💉', 'Há ${_tempo(hoje.difference(p.dataAplicada!))}, ${pet.oNome} tomou a primeira vacina (${p.nome}).');
     }
     var prox = DateTime(hoje.year, n.month, n.day);
     if (prox.isBefore(DateTime(hoje.year, hoje.month, hoje.day))) prox = DateTime(hoje.year + 1, n.month, n.day);
-    return ('🐾', 'O ${pet.nome} tem ${pet.idadeTexto} de muito amor. Faltam ${prox.difference(hoje).inDays + 1} dias para o aniversário!');
+    return ('🐾', '${pet.ONome} tem ${pet.idadeTexto} de muito amor. Faltam ${prox.difference(hoje).inDays + 1} dias para o aniversário!');
   }
 
   Future<void> _compartilhar() async {

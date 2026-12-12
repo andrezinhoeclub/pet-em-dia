@@ -153,7 +153,7 @@ class _Familia extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Família do ${pet.nome}',
+          Text('Família ${pet.doNome}',
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
           const Text('Se ninguém apertar "Já cuidei" em 30 min, avisamos o próximo da lista.',
               style: TextStyle(fontSize: 15, color: Colors.black54)),
@@ -225,11 +225,11 @@ class _Familia extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(sair ? 'Sair da família do ${pet.nome}?' : 'Remover $nome?'),
+        title: Text(sair ? 'Sair da família ${pet.doNome}?' : 'Remover $nome?'),
         content: Text(
             sair
-                ? 'Você não vai mais ver o ${pet.nome} nem receber os avisos dele. Para voltar, precisa de um código novo.'
-                : '$nome não vai mais ver o ${pet.nome} nem receber os avisos dele.',
+                ? 'Você não vai mais ver ${pet.oNome} nem receber os avisos ${pet.dele}. Para voltar, precisa de um código novo.'
+                : '$nome não vai mais ver ${pet.oNome} nem receber os avisos ${pet.dele}.',
             style: const TextStyle(fontSize: 17)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
@@ -257,7 +257,7 @@ class _Familia extends StatelessWidget {
     }
     final codigo = await repo.criarConvite(pet.id);
     await Share.share(
-        'Vem cuidar do ${pet.nome} comigo no app Pet em Dia! 🐾\n'
+        'Vem cuidar ${pet.doNome} comigo no app Pet em Dia! 🐾\n'
         'Baixe o app, entre com o Google e, na tela "Como você quer começar?", '
         'digite o código: $codigo\n'
         '(Se já usa o app: ⚙️ Configurações → "Recebi um código da família")');
@@ -284,7 +284,7 @@ class _CuidadosDoPet extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
       decoration: BoxDecoration(color: Cores.branco, borderRadius: BorderRadius.circular(22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Cuidados do ${pet.nome}',
+        Text('Cuidados ${pet.doNome}',
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Cores.verde)),
         for (final i in itens)
           ListTile(

@@ -143,7 +143,7 @@ class PdfServico {
     final bytes = await carteirinha(pet, vacinas, locais: locais);
     await Share.shareXFiles(
       [XFile.fromData(bytes, mimeType: 'application/pdf', name: 'Carteirinha ${pet.nome}.pdf')],
-      text: 'Carteirinha de vacinação do ${pet.nome} (Pet em Dia)',
+      text: 'Carteirinha de vacinação ${pet.doNome} (Pet em Dia)',
     );
   }
 
@@ -174,7 +174,7 @@ class PdfServico {
     doc.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4,
       build: (_) => pw.Column(children: [
-        pw.Text('Plaquinhas do ${pet.nome} — recorte e plastifique',
+        pw.Text('Plaquinhas ${pet.doNome} — recorte e plastifique',
             style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold, color: _verde)),
         pw.SizedBox(height: 20),
         pw.Wrap(spacing: 20, runSpacing: 20, children: List.generate(6, (_) => plaquinha())),
@@ -241,7 +241,7 @@ class PdfServico {
     final bytes = await doc.save();
     await Share.shareXFiles(
       [XFile.fromData(bytes, mimeType: 'application/pdf', name: 'Diario de saude ${pet.nome}.pdf')],
-      text: 'Diário de saúde do ${pet.nome} — últimos 30 dias (Pet em Dia)',
+      text: 'Diário de saúde ${pet.doNome} — últimos 30 dias (Pet em Dia)',
     );
   }
 }

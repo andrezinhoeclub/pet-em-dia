@@ -54,7 +54,7 @@ class _PesoTelaState extends State<PesoTela> {
     final kg = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Peso de hoje do ${widget.pet.nome}'),
+        title: Text('Peso de hoje ${widget.pet.doNome}'),
         content: TextField(
           controller: ctl,
           autofocus: true,
@@ -97,7 +97,7 @@ class _PesoTelaState extends State<PesoTela> {
       if (atual < faixa.$1) alerta = '⚠️ Abaixo da faixa comum da raça (${_kg(faixa.$1)} a ${_kg(faixa.$2)}). Vale conversar com o veterinário.';
     }
     return Scaffold(
-      appBar: AppBar(title: Text('⚖️ Peso do ${widget.pet.nome}')),
+      appBar: AppBar(title: Text('⚖️ Peso ${widget.pet.doNome}')),
       floatingActionButton: FloatingActionButton.extended(
           onPressed: _novo, backgroundColor: Cores.laranja, label: const Text('Registrar peso'), icon: const Icon(Icons.add)),
       body: l == null

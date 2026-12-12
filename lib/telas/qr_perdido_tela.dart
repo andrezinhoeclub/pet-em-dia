@@ -21,7 +21,7 @@ class QrPerdidoTela extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = urlDoQr(pet.qrId ?? '');
     return Scaffold(
-      appBar: AppBar(title: Text('Plaquinha do ${pet.nome}')),
+      appBar: AppBar(title: Text('Plaquinha ${pet.doNome}')),
       body: ListenableBuilder(
         listenable: estado,
         builder: (context, _) => ListView(padding: const EdgeInsets.all(20), children: [
@@ -99,7 +99,7 @@ class QrPerdidoTela extends StatelessWidget {
               const SizedBox(height: 16),
               BotaoGrande('Pedir pelo WhatsApp', cor: Cores.verdeOk, aoApertar: () {
                 final msg = Uri.encodeComponent(
-                    'Oi! Quero a plaquinha QR do ${pet.nome} (código ${pet.qrId}).');
+                    'Oi! Quero a plaquinha QR ${pet.doNome} (código ${pet.qrId}).');
                 launchUrl(Uri.parse('https://wa.me/$whatsappPetEmDia?text=$msg'),
                     mode: LaunchMode.externalApplication);
               }),

@@ -92,7 +92,7 @@ class _PerdidoTelaState extends State<PerdidoTela> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('🎉 Que alegria!', textAlign: TextAlign.center),
-          content: Text('Que bom que o ${widget.pet.nome} voltou para casa!',
+          content: Text('Que bom que ${widget.pet.oNome} voltou para casa!',
               textAlign: TextAlign.center, style: const TextStyle(fontSize: 18)),
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Oba!'))],
         ),
@@ -183,9 +183,9 @@ class _PerdidoTelaState extends State<PerdidoTela> {
             padding: const EdgeInsets.all(14),
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(color: const Color(0xFFFFEBEE), borderRadius: BorderRadius.circular(16)),
-            child: const Text('📣 Os vizinhos a até 3 km já foram avisados. Quem escanear o QR da coleira '
-                'vê que ele está sumido e pode te mandar mensagem.',
-                style: TextStyle(fontSize: 16)),
+            child: Text('📣 Os vizinhos a até 3 km já foram avisados. Quem escanear o QR da coleira '
+                'vê que ${widget.pet.ele} está ${widget.pet.g('sumido', 'sumida')} e pode te mandar mensagem.',
+                style: const TextStyle(fontSize: 16)),
           ),
         const Text('Onde viu pela última vez? Toque no mapa.',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Cores.verde)),
@@ -240,7 +240,7 @@ class _PerdidoTelaState extends State<PerdidoTela> {
           controller: _descricao,
           style: const TextStyle(fontSize: 17),
           maxLines: 2,
-          decoration: const InputDecoration(labelText: 'Como ele está? (cor, coleira, se é dócil)'),
+          decoration: InputDecoration(labelText: 'Como ${widget.pet.ele} é? (cor, coleira, se é dócil)'),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 16),
@@ -255,7 +255,7 @@ class _PerdidoTelaState extends State<PerdidoTela> {
         BotaoGrande('🖼️ Compartilhar cartaz', cor: Cores.verde, aoApertar: _compartilharCartaz),
         if (sumido) ...[
           const SizedBox(height: 22),
-          BotaoGrande('🎉 Encontrei o ${widget.pet.nome}!', cor: Cores.verdeOk, aoApertar: _achei),
+          BotaoGrande('🎉 Encontrei ${widget.pet.oNome}!', cor: Cores.verdeOk, aoApertar: _achei),
         ],
         const SizedBox(height: 24),
       ]),

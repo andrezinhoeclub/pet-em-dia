@@ -168,7 +168,7 @@ class _EstoqueTelaState extends State<EstoqueTela> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(color: Cores.branco, borderRadius: BorderRadius.circular(20)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('💰 O ${widget.pet.nome} custa ${_reais(custo)}/mês',
+                    Text('💰 ${widget.pet.ONome} custa ${_reais(custo)}/mês',
                         style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Cores.verde)),
                     const SizedBox(height: 6),
                     for (final i in l.where((i) => i['preco'] != null))

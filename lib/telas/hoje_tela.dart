@@ -84,7 +84,7 @@ class HojeTela extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       decoration: BoxDecoration(color: Cores.branco, borderRadius: BorderRadius.circular(22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Hoje para o ${pet.nome}',
+        Text('Hoje para ${pet.oNome}',
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Cores.verde)),
         const SizedBox(height: 4),
         if (itens.isEmpty)
@@ -243,7 +243,7 @@ class HojeTela extends StatelessWidget {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('Tudo do ${pet.nome}',
+            Text('Tudo ${pet.doNome}',
                 style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
             const SizedBox(height: 16),
             if (hoje.isEmpty)

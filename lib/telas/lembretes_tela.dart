@@ -20,7 +20,7 @@ class LembretesTela extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Lembretes do ${pet.nome}')),
+      appBar: AppBar(title: Text('Lembretes ${pet.doNome}')),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: Cores.laranja,
         foregroundColor: Cores.branco,

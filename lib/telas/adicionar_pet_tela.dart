@@ -97,7 +97,7 @@ class _AdicionarPetTelaState extends State<AdicionarPetTela> {
       await showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('${_nome.text.trim()} salvo! 🎉'),
+          title: Text('${_nome.text.trim()} ${_sexo == 'femea' ? 'salva' : 'salvo'}! 🎉'),
           content: Text([
             'Já montamos o calendário de vacinas na Carteirinha.',
             ...avisos,

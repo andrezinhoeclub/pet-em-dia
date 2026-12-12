@@ -54,15 +54,15 @@
     .then(r => r.ok ? r.json() : []).then(lista => {
       const d = lista[0];
       if (!d) { document.getElementById("titulo").textContent = "Plaquinha não encontrada"; return; }
-      document.getElementById("titulo").textContent = "Oi, eu sou o " + d.nome + "!";
-      document.title = "Achei o " + d.nome + " · Pet em Dia";
+      document.getElementById("titulo").textContent = "Oi, eu sou " + (d.sexo === "femea" ? "a " : "o ") + d.nome + "!";
+      document.title = "Achei " + (d.sexo === "femea" ? "a " : "o ") + d.nome + " · Pet em Dia";
       const f = document.getElementById("foto");
       if (d.foto_url) { const img = document.createElement("img"); img.src = d.foto_url; img.className = "foto"; f.replaceWith(img); }
       else { f.textContent = d.especie === "gato" ? "🐈" : "🐕"; }
       if (d.sumido) {
         const s = document.getElementById("sumido");
         const h = Math.max(1, Math.round((Date.now() - new Date(d.sumiu_em)) / 3600000));
-        s.textContent = "🆘 Estou sumido " + (h < 48 ? "há " + h + " h" : "há " + Math.round(h / 24) + " dias") +
+        s.textContent = "🆘 Estou " + (d.sexo === "femea" ? "sumida " : "sumido ") + (h < 48 ? "há " + h + " h" : "há " + Math.round(h / 24) + " dias") +
           (d.visto_em ? " · visto por último: " + d.visto_em : "") + ". Minha família está me procurando!";
         s.style.display = "block";
       }

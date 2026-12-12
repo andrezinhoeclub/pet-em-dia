@@ -61,7 +61,7 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Carteirinha do ${pet.nome}')),
+      appBar: AppBar(title: Text('Carteirinha ${pet.doNome}')),
       body: StreamBuilder<List<Vacina>>(
         stream: repo.vacinas(pet.id),
         builder: (context, snap) {
@@ -249,7 +249,7 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
       lastDate: DateTime.now(),
       helpText: informar
           ? 'Quando foi a última ${v.nome}?'
-          : 'Em que dia o ${pet.nome} tomou a ${v.nome}?',
+          : 'Em que dia ${pet.oNome} tomou a ${v.nome}?',
       initialEntryMode: DatePickerEntryMode.input,
     );
     if (data == null) return;

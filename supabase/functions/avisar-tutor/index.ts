@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
 
   const { p, nome, telefone, mensagem } = await req.json().catch(() => ({}));
   const db = admin();
-  const { data: pet } = await db.from("pets").select("id, nome").eq("qr_id", String(p ?? "").toUpperCase()).maybeSingle();
+  const { data: pet } = await db.from("pets").select("id, nome, sexo").eq("qr_id", String(p ?? "").toUpperCase()).maybeSingle();
   if (!pet) return json({ erro: "QR não encontrado" }, 404);
 
   // Freio contra spam: no máximo 10 recados por pet por hora.
@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
 
   const { data: familia } = await db.from("membros_pet").select("user_id").eq("pet_id", pet.id);
   for (const m of familia ?? []) {
-    await pushPara(db, m.user_id, `🐾 Acharam o ${pet.nome}!`,
+    await pushPara(db, m.user_id, `🐾 Acharam ${pet.sexo === "femea" ? "a" : "o"} ${pet.nome}!`,
       `${recado.nome}: "${recado.mensagem}"${recado.telefone ? ` · Contato: ${recado.telefone}` : ""}`);
   }
   return json({ ok: true });

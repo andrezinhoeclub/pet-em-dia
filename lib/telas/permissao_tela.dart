@@ -7,8 +7,9 @@ import '../widgets/comuns.dart';
 /// "Ativar avisos do Thor". Não tem botão de pular nem de voltar.
 class PermissaoTela extends StatefulWidget {
   final String nomePet;
+  final bool femea;
   final VoidCallback aoAtivar;
-  const PermissaoTela({super.key, required this.nomePet, required this.aoAtivar});
+  const PermissaoTela({super.key, required this.nomePet, this.femea = false, required this.aoAtivar});
 
   @override
   State<PermissaoTela> createState() => _PermissaoTelaState();
@@ -29,6 +30,8 @@ class _PermissaoTelaState extends State<PermissaoTela> {
   @override
   Widget build(BuildContext context) {
     final nome = widget.nomePet.isEmpty ? 'seu pet' : widget.nomePet;
+    final o = widget.nomePet.isEmpty || !widget.femea ? 'o' : 'a';
+    final doo = widget.nomePet.isEmpty || !widget.femea ? 'do' : 'da';
     return PopScope(
       canPop: false,
       child: Scaffold(
@@ -39,7 +42,7 @@ class _PermissaoTelaState extends State<PermissaoTela> {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               const Text('🔔', style: TextStyle(fontSize: 100)),
               const SizedBox(height: 18),
-              Text('Sem avisos, o $nome pode ficar sem remédio',
+              Text('Sem avisos, $o $nome pode ficar sem remédio',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                       color: Cores.branco, fontSize: 28, fontWeight: FontWeight.w900)),
@@ -49,7 +52,7 @@ class _PermissaoTelaState extends State<PermissaoTela> {
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Color(0xDDFFFFFF), fontSize: 18)),
               const SizedBox(height: 34),
-              BotaoGrande('Ativar avisos do $nome', aoApertar: _ativar, altura: 84),
+              BotaoGrande('Ativar avisos $doo $nome', aoApertar: _ativar, altura: 84),
               if (_negou) ...[
                 const SizedBox(height: 18),
                 const Text(
