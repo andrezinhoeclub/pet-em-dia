@@ -19,6 +19,8 @@ body{margin:0;font-family:"Nunito",system-ui,sans-serif;background:var(--cinza);
 .tabs{display:flex;gap:4px;margin-top:10px}
 .tabs div{flex:1;text-align:center;color:#fff;font-size:13px;font-weight:800;padding:9px 2px;border-radius:12px;opacity:.75;cursor:pointer}
 .tabs div.on{background:var(--laranja);opacity:1}
+.tabs div span{display:block;font-size:20px;line-height:1.1;margin-bottom:2px}
+.tabs div{white-space:nowrap;min-width:0}
 main{padding:14px}
 .card{background:#fff;border-radius:18px;padding:16px;margin-bottom:14px}
 h3{margin:0 0 10px;color:var(--verde)}
@@ -52,6 +54,16 @@ button.mini{width:auto;padding:7px 12px;font-size:14px;margin:0}
 .dia{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:15px}
 .dia b{width:38px}.dia input[type=time]{width:auto;padding:6px;font-size:15px;border-radius:8px}
 .dia .fech{color:#999;flex:1}.dia .sw{margin-left:auto}
+.dia input[type=time]{flex:1;min-width:0;max-width:130px}
+@media (max-width:420px){
+  main{padding:12px 10px}
+  .card{padding:14px 12px}
+  .tabs div{font-size:12px;padding:8px 1px}
+  .dia{gap:4px;font-size:14px}.dia b{width:32px}
+  .dia input[type=time]{padding:6px 2px;font-size:14px}
+  .of{flex-wrap:wrap}.of .acoes{margin-left:auto}
+  .k b{font-size:26px}
+}
 .link{color:#B55400;font-weight:800;font-size:14px;cursor:pointer;margin-top:8px;display:inline-block}
 </style>
 </head>
@@ -69,10 +81,10 @@ button.mini{width:auto;padding:7px 12px;font-size:14px;margin:0}
     <span class="sair" onclick="sair()">Sair ↩</span>
     <b id="nomeLoja">Pet em Dia</b><small id="subLoja">Área do parceiro</small>
     <div class="tabs" id="tabs">
-      <div data-t="cupom" class="on">🎟️ Cupom</div>
-      <div data-t="promocoes">🏷️ Promoções</div>
-      <div data-t="resultados">📊 Resultados</div>
-      <div data-t="loja">⚙️ Loja</div>
+      <div data-t="cupom" class="on"><span>🎟️</span>Cupom</div>
+      <div data-t="promocoes"><span>🏷️</span>Promoções</div>
+      <div data-t="resultados"><span>📊</span>Resultados</div>
+      <div data-t="loja"><span>⚙️</span>Loja</div>
     </div>
   </div></div>
   <main class="wrap" id="conteudo"></main>

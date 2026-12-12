@@ -52,6 +52,46 @@ label{display:block;font-size:13px;color:#666;margin:10px 0 4px;font-weight:700}
 .mini{font-size:13px;color:#777}
 .oferta{border:1px dashed #ccc;border-radius:12px;padding:10px;margin:8px 0}
 #aviso{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--verde);color:#fff;padding:12px 20px;border-radius:12px;display:none;z-index:2100}
+
+/* ===== Celular ===== */
+@media (max-width:820px){
+  .side{position:sticky;top:0;bottom:auto;width:auto;z-index:1000;display:flex;align-items:center;gap:6px;overflow-x:auto;padding:10px 10px;scrollbar-width:none;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+  .side::-webkit-scrollbar{display:none}
+  .side .logo{flex:none;margin:0 6px 0 2px;font-size:0}
+  .side .logo img{margin:0!important}
+  .side .logo small{font-size:11px;margin-left:4px}
+  .it{flex:none;white-space:nowrap;margin:0;padding:9px 13px;font-size:14px;border-radius:20px;background:rgba(255,255,255,.08)}
+  .it.on{background:var(--laranja)}
+  .sair{position:static;opacity:.8;font-size:13px}
+  main{margin-left:0;padding:14px 12px 30px}
+  h2{font-size:22px;margin-bottom:12px}
+  .top{flex-wrap:wrap}.top h2{margin:0}
+  .busca{max-width:none}
+  .kpis{grid-template-columns:1fr 1fr;gap:10px}
+  .k{padding:14px}.k b{font-size:26px}
+  .card{padding:12px 14px;border-radius:14px}
+  /* tabelas viram cartões */
+  table,tbody,tr,td{display:block;width:100%}
+  tr:has(th){display:none}
+  tr{padding:12px 0;border-bottom:1px solid #eee}
+  tr:last-child{border-bottom:0}
+  td{border:0;padding:4px 0 4px 104px;position:relative;min-height:26px;word-break:break-word}
+  td[data-l]::before{content:attr(data-l);position:absolute;left:0;top:6px;width:96px;color:#888;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.3px}
+  td:first-child{padding-left:0;font-size:16px}
+  td:first-child::before,td[data-l=""]::before{display:none}
+  td[data-l=""]{padding-left:0;display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  td[data-l=""] button{flex:1}
+  td[colspan]{padding-left:0}
+  td select{width:100%}
+  .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.chip{flex:none;white-space:nowrap}
+  /* janelas sobem de baixo, tela cheia */
+  .fundo{align-items:flex-end}
+  .modal{width:100%;max-height:94vh;border-radius:20px 20px 0 0;padding:18px 16px 24px}
+  .lin{flex-direction:column;gap:0}
+  .lin>*{max-width:none!important}
+  .mapa{height:220px}
+  #aviso{bottom:14px;max-width:92%;text-align:center}
+}
 </style>
 </head>
 <body>
@@ -100,6 +140,19 @@ async function entrar(){
 }
 async function sair(){ await sb.auth.signOut(); location.reload(); }
 
+
+// No celular as tabelas viram cartões: cada célula ganha o nome da coluna
+function rotular(){
+  document.querySelectorAll("#conteudo table, #modal table").forEach((t) => {
+    const h = [...t.querySelectorAll("th")].map((x) => x.textContent.trim());
+    t.querySelectorAll("tr").forEach((tr) => [...tr.children].forEach((td, i) => {
+      if (td.tagName === "TD" && !td.hasAttribute("colspan") && td.dataset.l === undefined) td.dataset.l = h[i] ?? "";
+    }));
+  });
+}
+new MutationObserver(rotular).observe(document.getElementById("conteudo"), { childList: true, subtree: true });
+new MutationObserver(rotular).observe(document.getElementById("modal"), { childList: true, subtree: true });
+
 let iniciado = false;
 async function iniciar(){
   const { data: { session } } = await sb.auth.getSession();
@@ -118,6 +171,8 @@ async function iniciar(){
 
 function abrir(p){
   document.querySelectorAll(".it[data-p]").forEach((el) => el.classList.toggle("on", el.dataset.p === p));
+  const ativo = document.querySelector(".it.on"); if (ativo && ativo.scrollIntoView) ativo.scrollIntoView({ inline: "center", block: "nearest" });
+  window.scrollTo(0, 0);
   ({ resumo, usuarios, parceiros, indicacoes, cupons, pets, limpeza })[p]();
 }
 
