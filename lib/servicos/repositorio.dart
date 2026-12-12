@@ -506,6 +506,16 @@ class Repositorio {
   bool get jaPediuAvaliacao => _prefs.getBool('pediu_avaliacao') ?? false;
   Future<void> marcarPediuAvaliacao() => _prefs.setBool('pediu_avaliacao', true);
 
+  /// Cartão "Indique seu vet, petshop ou hotel": some depois de indicar; "Agora não" esconde 30 dias.
+  bool get mostrarCartaoIndicar {
+    if (_prefs.getBool('ja_indicou') ?? false) return false;
+    final ate = _prefs.getInt('indicar_adiado_ate') ?? 0;
+    return DateTime.now().millisecondsSinceEpoch > ate;
+  }
+  Future<void> marcarIndicou() => _prefs.setBool('ja_indicou', true);
+  Future<void> adiarCartaoIndicar() => _prefs.setInt('indicar_adiado_ate',
+      DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch);
+
   /// Guia do primeiro uso fechado pela pessoa.
   bool get guiaFechado => _prefs.getBool('guia_fechado') ?? false;
   Future<void> fecharGuia() => _prefs.setBool('guia_fechado', true);

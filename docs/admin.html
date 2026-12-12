@@ -424,7 +424,7 @@ async function indicacoes(){
     const zap = fone ? (fone.startsWith("55") ? fone : "55" + fone) : "";
     return `<tr>
     <td>${i.origem === "parceiro" ? '<span class="tag plus">🤝 A loja pediu</span><br>' : ""}<b>${esc(i.nome)}</b><div class="mini">${esc(i.contato)}</div>${i.email ? `<div class="mini">${esc(i.email)}</div>` : ""}${i.motivo ? `<div class="mini">“${esc(i.motivo)}”</div>` : ""}</td>
-    <td>${i.tipo === "veterinario" ? '<span class="tag vet">🩺 Veterinário</span>' : '<span class="tag plus">🏪 Petshop</span>'}</td>
+    <td>${i.tipo === "veterinario" ? '<span class="tag vet">🩺 Veterinário</span>' : i.tipo === "hotel" ? '<span class="tag gr">🏨 Hotel</span>' : '<span class="tag plus">🏪 Petshop</span>'}</td>
     <td>${esc(i.cidade) || "—"}</td>
     <td>${zap ? `<a href="https://wa.me/${zap}" target="_blank">💬 ${esc(i.telefone)}</a>` : "—"}</td>
     <td>${esc(i.quem || i.quem_email)}<div class="mini">${fmt(i.criado_em)}</div></td>
@@ -454,7 +454,7 @@ async function virarParceiro(id){
     listaParceiros = data || [];
   }
   modalParceiro();
-  $("#pTipo").value = i.tipo;
+  $("#pTipo").value = i.tipo === "hotel" ? "petshop" : i.tipo; // hotel ainda não é tipo de parceiro
   $("#pNome").value = i.nome || "";
   $("#pCidade").value = i.cidade || "";
   $("#pEnd").value = [i.contato && !i.contato.startsWith("@") ? i.contato : "", i.cidade].filter(Boolean).join(", ");

@@ -12,6 +12,7 @@ import 'avisos_tela.dart';
 import '../servicos/estado_app.dart';
 import 'configuracoes_tela.dart';
 import 'emergencia_tela.dart';
+import 'indicar_lugar_tela.dart';
 import 'perdido_tela.dart';
 import 'plus_tela.dart';
 
@@ -192,6 +193,7 @@ class HojeTela extends StatelessWidget {
                 ),
               ]),
               const SizedBox(height: 12),
+              CartaoIndicar(nomePet: pet.doNome),
               _hojePara(context, itens),
             ]);
           },

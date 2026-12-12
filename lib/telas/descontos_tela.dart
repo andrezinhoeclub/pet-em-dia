@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../logica/horario.dart';
 import '../servicos/repositorio.dart';
 import '../tema.dart';
+import 'indicar_lugar_tela.dart';
 import '../widgets/comuns.dart';
 
 /// TELA 7 — Descontos perto de você (petshops parceiros).
@@ -207,6 +208,7 @@ class _DescontosTelaState extends State<DescontosTela> {
 
           return ListView(padding: const EdgeInsets.all(16), children: [
             if (widget.filtro == null) ...[
+              const CartaoIndicar(compacto: true),
               Row(children: [
                 _abaTipo('petshop', '🏪 Petshops'),
                 const SizedBox(width: 10),
