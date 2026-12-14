@@ -16,6 +16,7 @@ class PlusTela extends StatefulWidget {
 class _PlusTelaState extends State<PlusTela> {
   bool? _lojaOk;
   String? _comprando;
+  bool _avulso = false; // false = renova sozinho; true = paga só 1 vez
 
   @override
   void initState() {
@@ -57,6 +58,30 @@ class _PlusTelaState extends State<PlusTela> {
   }
 
   String _preco(String id, String reserva) => Compras.produtos[id]?.price ?? reserva;
+
+  Widget _opcaoPagamento(bool avulso, String texto) {
+    final on = _avulso == avulso;
+    return Expanded(
+      child: GestureDetector(
+        onTap: _comprando != null ? null : () => setState(() => _avulso = avulso),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+          decoration: BoxDecoration(
+            color: on ? Cores.branco : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(texto,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: on ? Cores.verde : Cores.branco)),
+        ),
+      ),
+    );
+  }
 
   Future<void> _assinar(String id) async {
     if (_lojaOk != true) {
@@ -121,29 +146,57 @@ class _PlusTelaState extends State<PlusTela> {
           ),
         ),
         const SizedBox(height: 20),
-        BotaoGrande('Anual · ${_preco(Compras.anual, precoPlusAnual)} (economize 28%)',
-            altura: 76,
-            carregando: _comprando == Compras.anual,
-            aoApertar: _comprando != null ? null : () => _assinar(Compras.anual)),
-        const SizedBox(height: 12),
-        BotaoGrande('Mensal · ${_preco(Compras.mensal, precoPlusMensal)}',
-            cor: Cores.branco,
-            corTexto: Cores.verde,
-            carregando: _comprando == Compras.mensal,
-            aoApertar: _comprando != null ? null : () => _assinar(Compras.mensal)),
-        const SizedBox(height: 14),
-        const Text(
-            'Pagamento pelo Google Play. Renova sozinho; cancele quando quiser em Google Play → Assinaturas.',
+        const Text('Como prefere pagar?',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Color(0xDDFFFFFF), fontSize: 14)),
+            style: TextStyle(color: Cores.branco, fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(color: const Color(0x1FFFFFFF), borderRadius: BorderRadius.circular(16)),
+          child: Row(children: [
+            _opcaoPagamento(false, '🔁 Renova sozinho'),
+            _opcaoPagamento(true, '💳 Pagar só 1 vez'),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        Text(
+            _avulso
+                ? 'Paga uma vez e usa até o fim do período. Não renova e não precisa cancelar. A gente avisa 3 dias antes de vencer.'
+                : 'Não precisa lembrar de pagar. Cancele quando quiser em Google Play → Assinaturas.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Color(0xDDFFFFFF), fontSize: 14)),
+        const SizedBox(height: 14),
+        if (!_avulso) ...[
+          BotaoGrande('Anual · ${_preco(Compras.anual, precoPlusAnual)} (economize 28%)',
+              altura: 76,
+              carregando: _comprando == Compras.anual,
+              aoApertar: _comprando != null ? null : () => _assinar(Compras.anual)),
+          const SizedBox(height: 12),
+          BotaoGrande('Mensal · ${_preco(Compras.mensal, precoPlusMensal)}',
+              cor: Cores.branco,
+              corTexto: Cores.verde,
+              carregando: _comprando == Compras.mensal,
+              aoApertar: _comprando != null ? null : () => _assinar(Compras.mensal)),
+        ] else ...[
+          BotaoGrande('1 ano · ${_preco(Compras.anualAvulso, 'R\$ 129')} (pagamento único)',
+              altura: 76,
+              carregando: _comprando == Compras.anualAvulso,
+              aoApertar: _comprando != null ? null : () => _assinar(Compras.anualAvulso)),
+          const SizedBox(height: 12),
+          BotaoGrande('1 mês · ${_preco(Compras.mensalAvulso, 'R\$ 14,90')} (pagamento único)',
+              cor: Cores.branco,
+              corTexto: Cores.verde,
+              carregando: _comprando == Compras.mensalAvulso,
+              aoApertar: _comprando != null ? null : () => _assinar(Compras.mensalAvulso)),
+        ],
         const SizedBox(height: 6),
         TextButton(
           onPressed: () {
             avisar(context, 'Procurando sua assinatura…');
             Compras.restaurar();
           },
-          child: const Text('Já assinei — restaurar compra',
-              style: TextStyle(
+          child: Text(_avulso ? 'Já paguei — restaurar compra' : 'Já assinei — restaurar compra',
+              style: const TextStyle(
                   color: Cores.branco, fontSize: 16, decoration: TextDecoration.underline,
                   decorationColor: Cores.branco)),
         ),

@@ -89,6 +89,8 @@ Deno.serve(async (req) => {
     const vence = itens
       .map((i: { expiryTime: string }) => new Date(i.expiryTime))
       .sort((x: Date, y: Date) => y.getTime() - x.getTime())[0];
+    // Plano pré-pago ("pagar só 1 vez"): não renova sozinho.
+    const avulso = itens.some((i: { prepaidPlan?: unknown }) => !!i.prepaidPlan);
     const valido = vence && vence.getTime() > Date.now() &&
       ["SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD", "SUBSCRIPTION_STATE_CANCELED"]
         .includes(a.subscriptionState);
@@ -111,10 +113,12 @@ Deno.serve(async (req) => {
       plano: "plus",
       plano_ate: vence.toISOString(),
       plano_origem: "google_play",
-      plano_motivo: produto === "plus_anual" ? "Assinatura anual (Google Play)" : "Assinatura mensal (Google Play)",
+      plano_motivo: avulso
+        ? (produto === "plus_anual" ? "Pagamento único · 1 ano (Google Play)" : "Pagamento único · 1 mês (Google Play)")
+        : (produto === "plus_anual" ? "Assinatura anual (Google Play)" : "Assinatura mensal (Google Play)"),
     }).eq("id", uid);
 
-    return json({ ok: true, plus: true, ate: vence.toISOString() });
+    return json({ ok: true, plus: true, ate: vence.toISOString(), avulso });
   } catch (e) {
     return json({ erro: String(e) }, 500);
   }

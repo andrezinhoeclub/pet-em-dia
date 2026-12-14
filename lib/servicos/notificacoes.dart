@@ -147,6 +147,7 @@ class Notificacoes {
   static Future<void> sincronizar() async {
     final dados = await repo.dadosParaAlarmes();
     await _local.cancelAll();
+    await _avisoVencimentoPlus();
 
     for (final (pet, vacinas, lembretes) in dados) {
       if (!pet.ativo) continue; // pet guardado: sem avisos
@@ -187,6 +188,19 @@ class Notificacoes {
         }
       }
     }
+  }
+
+  /// Plus de pagamento único: avisa 3 dias antes de vencer, às 10h.
+  static Future<void> _avisoVencimentoPlus() async {
+    final ate = repo.vencimentoAvulso;
+    if (ate == null) return;
+    final d = ate.toLocal().subtract(const Duration(days: 3));
+    await _agendar(
+      id: _id('plus-avulso'),
+      titulo: 'Seu Plus vence em 3 dias ⭐',
+      corpo: 'Quer continuar com tudo liberado? Toque para renovar no app.',
+      quando: DateTime(d.year, d.month, d.day, 10),
+    );
   }
 
   /// 7 dias antes, 1 dia antes, no dia, 2 dias depois. Sempre às 9h.

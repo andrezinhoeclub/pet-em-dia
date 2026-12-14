@@ -12,6 +12,7 @@ import '../models/datas.dart';
 import '../models/lembrete.dart';
 import '../models/pet.dart';
 import '../models/vacina.dart';
+import 'notificacoes.dart';
 
 /// Tudo que lê e grava no Supabase.
 ///
@@ -557,6 +558,20 @@ class Repositorio {
   // PLANO (Plus pago vale também para o 1º familiar)
   // =====================================================================
   /// Situação do plano vinda do servidor; sem internet, a última guardada.
+  /// Plus de pagamento único: data em que vence (para avisar 3 dias antes).
+  DateTime? get vencimentoAvulso {
+    final s = _prefs.getString('plus_avulso_ate');
+    return s == null ? null : DateTime.tryParse(s);
+  }
+  Future<void> guardarVencimentoAvulso(DateTime? d) async {
+    if (d == null) {
+      await _prefs.remove('plus_avulso_ate');
+    } else {
+      await _prefs.setString('plus_avulso_ate', d.toIso8601String());
+    }
+    await Notificacoes.sincronizar();
+  }
+
   Future<Map<String, dynamic>?> meuPlano() async {
     try {
       final r = Map<String, dynamic>.from(await _sb.rpc('meu_plano') as Map);

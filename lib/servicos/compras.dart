@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'estado_app.dart';
@@ -15,6 +16,9 @@ import 'repositorio.dart';
 class Compras {
   static const mensal = 'plus_mensal';
   static const anual = 'plus_anual';
+  // Pagamento único (plano pré-pago da Google): paga 1 vez, não renova.
+  static const mensalAvulso = 'plus_mensal:avulso';
+  static const anualAvulso = 'plus_anual:avulso';
 
   static final _iap = InAppPurchase.instance;
   static StreamSubscription<List<PurchaseDetails>>? _sub;
@@ -33,12 +37,28 @@ class Compras {
       if (!await _iap.isAvailable()) return false;
       final r = await _iap.queryProductDetails({mensal, anual});
       for (final p in r.productDetails) {
-        produtos.putIfAbsent(p.id, () => p);
+        final c = _chave(p);
+        if (c != null) produtos.putIfAbsent(c, () => p);
       }
       return produtos.isNotEmpty;
     } catch (_) {
       return false;
     }
+  }
+
+  /// Cada assinatura tem 2 planos básicos na Google: o que renova sozinho
+  /// (ex.: "mensal") e o pré-pago (ex.: "mensal-avulso"). Ofertas promocionais ficam de fora.
+  static String? _chave(ProductDetails p) {
+    if (p is GooglePlayProductDetails) {
+      final i = p.subscriptionIndex;
+      final ofertas = p.productDetails.subscriptionOfferDetails;
+      if (i != null && ofertas != null && i < ofertas.length) {
+        final o = ofertas[i];
+        if (o.offerId != null) return null;
+        return o.basePlanId.contains('avulso') ? '${p.id}:avulso' : p.id;
+      }
+    }
+    return p.id;
   }
 
   static Future<void> comprar(String id) async {
@@ -90,6 +110,11 @@ class Compras {
       });
       final dados = r.data is Map ? Map<String, dynamic>.from(r.data as Map) : const {};
       final plus = dados['plus'] == true;
+      if (plus && dados['avulso'] == true && dados['ate'] is String) {
+        await repo.guardarVencimentoAvulso(DateTime.tryParse(dados['ate'] as String));
+      } else if (plus) {
+        await repo.guardarVencimentoAvulso(null);
+      }
       if (plus) {
         final plano = await repo.meuPlano();
         if (plano != null) estado.aplicarPlano(plano);
