@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pet em Dia · Área do Parceiro</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="achar-endereco.js"></script>
 <style>
 :root{--verde:#0B3D2E;--laranja:#FF7A00;--cinza:#F2F2F2;--ok:#2E7D32;--verm:#E53935}
 *{box-sizing:border-box}
@@ -339,10 +340,9 @@ async function salvarLoja(){
   // Se mudou o endereço, acha o novo ponto no mapa.
   if (dados.endereco.trim() && dados.endereco !== loja.endereco) {
     try {
-      const q = encodeURIComponent(dados.endereco + (dados.cidade ? ", " + dados.cidade : ""));
-      const j = await (await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=" + q)).json();
-      if (j.length) { dados.lat = Number(j[0].lat); dados.lng = Number(j[0].lon); }
-      else avisar("Não achei esse endereço no mapa. Salvei, mas o alfinete ficou no lugar antigo.");
+      const a = await acharEndereco(dados.endereco, dados.cidade);
+      if (a) { dados.lat = a.lat; dados.lng = a.lon; }
+      if (!a || !a.exato) avisar("Não achei a rua exata no mapa. Salvei mesmo assim; se a loja aparecer fora do lugar, fale com o Pet em Dia.");
     } catch (e) {}
   }
   const { error } = await sb.rpc("parceiro_salvar_loja", { p: dados });

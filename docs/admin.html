@@ -9,6 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="achar-endereco.js"></script>
 <style>
 :root{--verde:#0B3D2E;--laranja:#FF7A00;--cinza:#F2F2F2;--ok:#2E7D32;--verm:#E53935;--amar:#FFC107}
 *{box-sizing:border-box}
@@ -361,13 +362,13 @@ function colocarPino(lat, lng){
 async function buscarEndereco(){
   const q = $("#pEnd").value.trim();
   if (!q) return avisar("Escreva o endereço.");
+  avisar("Procurando no mapa…");
   try {
-    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&countrycodes=br&q=" + encodeURIComponent(q));
-    const j = await r.json();
-    if (!j.length) return avisar("Não achei esse endereço. Tente com bairro e cidade, ou clique no mapa.");
-    const a = j[0];
-    colocarPino(Number(a.lat), Number(a.lon));
-    mapaP.setView([a.lat, a.lon], 17);
+    const a = await acharEndereco(q, $("#pCidade").value);
+    if (!a) return avisar("Não achei esse endereço. Clique no mapa para marcar o local.");
+    colocarPino(a.lat, a.lon);
+    mapaP.setView([a.lat, a.lon], a.exato ? 17 : 15);
+    avisar(a.exato ? "Achei! Confira o alfinete 📍" : "Achei só o bairro/cidade. Clique no mapa (ou arraste o alfinete) no local exato.");
     const ad = a.address || {};
     if (!$("#pCidade").value) $("#pCidade").value = ad.city || ad.town || ad.municipality || ad.village || "";
   } catch (e) { avisar("Falha ao buscar o endereço."); }
