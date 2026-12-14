@@ -448,7 +448,12 @@ async function apagarIndicacao(id){
   avisar("Indicação apagada."); indicacoes();
 }
 async function virarParceiro(id){
+  try { await virarParceiro2(id); }
+  catch (e) { avisar("Não abriu o cadastro: " + (e.message || e) + ". Recarregue a página (Ctrl+Shift+R) e tente de novo."); }
+}
+async function virarParceiro2(id){
   const i = listaIndicacoes.find((x) => x.id === id);
+  if (!i) throw new Error("indicação não encontrada");
   if (!listaParceiros.length) {
     const { data } = await sb.from("parceiros").select("*").order("nome");
     listaParceiros = data || [];
