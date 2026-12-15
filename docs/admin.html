@@ -280,7 +280,7 @@ async function parceiros(){
   listaParceiros = data;
   const linhas = data.map((p) => `<tr>
     <td><b>${esc(p.nome)}</b><div class="mini">${esc(p.endereco)}</div></td>
-    <td>${p.tipo === "veterinario" ? '<span class="tag vet">🩺 Veterinário</span>' : '<span class="tag plus">🏪 Petshop</span>'}</td>
+    <td>${p.tipo === "veterinario" ? '<span class="tag vet">🩺 Veterinário</span>' : p.tipo === "hotel" ? '<span class="tag gr">🏨 Hotel</span>' : '<span class="tag plus">🏪 Petshop</span>'}</td>
     <td>${esc(p.cidade) || "—"}</td>
     <td>${(p.ofertas_todas || p.ofertas || []).length}</td>
     <td>${p.ativo ? "✅ Ativo" : "⏸ Pausado"}</td>
@@ -315,7 +315,7 @@ function modalParceiro(id){
   const ofertasP = p.ofertas_todas || p.ofertas || [];
   const equipeP = (p.parceiro_equipe || []).map((e) => e.email).join(", ");
   abrirModal(`<h3>${id ? "Editar parceiro" : "Novo parceiro"}</h3>
-    <label>Tipo</label><select id="pTipo"><option value="petshop">🏪 Petshop</option><option value="veterinario">🩺 Veterinário / Clínica</option></select>
+    <label>Tipo</label><select id="pTipo"><option value="petshop">🏪 Petshop</option><option value="veterinario">🩺 Veterinário / Clínica</option><option value="hotel">🏨 Hotel / Creche para pets</option></select>
     <label>Nome</label><input id="pNome" value="${esc(p.nome)}">
     <label>Descrição (ex: Clínico geral · Vacinas · Felinos)</label><input id="pDesc" value="${esc(p.descricao)}">
     <label>Endereço (rua, número, bairro, cidade)</label>
@@ -460,7 +460,7 @@ async function virarParceiro2(id){
     listaParceiros = data || [];
   }
   modalParceiro();
-  $("#pTipo").value = i.tipo === "hotel" ? "petshop" : i.tipo; // hotel ainda não é tipo de parceiro
+  $("#pTipo").value = i.tipo;
   $("#pNome").value = i.nome || "";
   $("#pCidade").value = i.cidade || "";
   $("#pEnd").value = [i.contato && !i.contato.startsWith("@") ? i.contato : "", i.cidade].filter(Boolean).join(", ");

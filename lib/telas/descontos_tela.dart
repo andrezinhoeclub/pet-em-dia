@@ -20,7 +20,7 @@ import '../widgets/comuns.dart';
 ///   ofertas: [ { id, titulo, precoDe, precoPor, descontoPct, categoria } ] }
 class DescontosTela extends StatefulWidget {
   final String? filtro; // ex: 'ração' quando vem do botão "Pedir agora"
-  final String tipoInicial; // 'petshop' | 'veterinario'
+  final String tipoInicial; // 'petshop' | 'veterinario' | 'hotel'
   const DescontosTela({super.key, this.filtro, this.tipoInicial = 'petshop'});
   @override
   State<DescontosTela> createState() => _DescontosTelaState();
@@ -31,7 +31,7 @@ class _DescontosTelaState extends State<DescontosTela> {
   static const _pinhais = LatLng(-25.4447, -49.1925);
   LatLng? _eu;
   String? _pegando;
-  late String _tipo = widget.tipoInicial; // 'petshop' | 'veterinario'
+  late String _tipo = widget.tipoInicial; // 'petshop' | 'veterinario' | 'hotel'
   double? _raioKm = 15; // null = todos
   String _cidade = '';
   final _mapa = MapController();
@@ -211,8 +211,10 @@ class _DescontosTelaState extends State<DescontosTela> {
               const CartaoIndicar(compacto: true),
               Row(children: [
                 _abaTipo('petshop', '🏪 Petshops'),
-                const SizedBox(width: 10),
-                _abaTipo('veterinario', '🩺 Veterinários'),
+                const SizedBox(width: 8),
+                _abaTipo('veterinario', '🩺 Vets'),
+                const SizedBox(width: 8),
+                _abaTipo('hotel', '🏨 Hotéis'),
               ]),
               const SizedBox(height: 12),
               TextField(
@@ -280,8 +282,8 @@ class _DescontosTelaState extends State<DescontosTela> {
                     style: const TextStyle(fontSize: 16, color: Colors.black54)),
               ),
             if (snap.hasData && parceiros.isEmpty)
-              Vazio(_tipo == 'veterinario' ? '🩺' : '🏷️',
-                  'Ainda não temos ${_tipo == 'veterinario' ? 'veterinários' : 'petshops'} parceiros por aqui.\nEm breve!'),
+              Vazio(_tipo == 'veterinario' ? '🩺' : _tipo == 'hotel' ? '🏨' : '🏷️',
+                  'Ainda não temos ${_tipo == 'veterinario' ? 'veterinários' : _tipo == 'hotel' ? 'hotéis para pets' : 'petshops'} parceiros por aqui.\nConhece um? Indique ali em cima! 🐾'),
             for (final p in parceiros) ...[
               _cardLocal(p),
               const SizedBox(height: 14),
@@ -305,8 +307,9 @@ class _DescontosTelaState extends State<DescontosTela> {
                   color: _tipo == tipo ? Cores.laranja : const Color(0xFFDDDDDD), width: 2),
             ),
             child: Text(texto,
+                maxLines: 1,
                 style: TextStyle(
-                    fontSize: 17,
+                    fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: _tipo == tipo ? const Color(0xFFB55400) : Colors.black87)),
           ),
@@ -317,6 +320,7 @@ class _DescontosTelaState extends State<DescontosTela> {
   Widget _cardLocal(Map<String, dynamic> p) {
     final km = _km(p);
     final vet = (p['tipo'] ?? 'petshop') == 'veterinario';
+    final icone = vet ? '🩺' : p['tipo'] == 'hotel' ? '🏨' : '🏪';
     if (p['id'] != null && _vistos.add(p['id'].toString())) repo.registrarEvento(p['id'].toString(), 'visita');
     final ofertas = (p['ofertas'] as List? ?? []).cast<Map>().toList()
       ..sort((a, b) => (_usado(p, a) ? 1 : 0).compareTo(_usado(p, b) ? 1 : 0));
@@ -335,7 +339,7 @@ class _DescontosTelaState extends State<DescontosTela> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Opacity(
           opacity: fechado ? 0.45 : 1,
-          child: _conteudoLocal(p, sit, km, vet, ofertas, zap, temLocal, etiquetas),
+          child: _conteudoLocal(p, sit, km, vet, icone, ofertas, zap, temLocal, etiquetas),
         ),
         if (emergencia.isNotEmpty)
           Padding(
@@ -348,7 +352,7 @@ class _DescontosTelaState extends State<DescontosTela> {
     );
   }
 
-  Widget _conteudoLocal(Map<String, dynamic> p, SituacaoLoja sit, double? km, bool vet,
+  Widget _conteudoLocal(Map<String, dynamic> p, SituacaoLoja sit, double? km, bool vet, String icone,
       List<Map> ofertas, String zap, bool temLocal, List<String> etiquetas) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
@@ -357,7 +361,7 @@ class _DescontosTelaState extends State<DescontosTela> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
-                child: Text('${vet ? '🩺' : '🏪'} ${p['nome']}',
+                child: Text('$icone ${p['nome']}',
                     style: const TextStyle(
                         fontSize: 22, fontWeight: FontWeight.w900, color: Cores.branco)),
               ),

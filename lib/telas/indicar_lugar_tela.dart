@@ -173,7 +173,7 @@ class _CartaoIndicarState extends State<CartaoIndicar> {
   Widget build(BuildContext context) {
     if (!_mostrar) return const SizedBox.shrink();
     final titulo = widget.compacto
-        ? 'Seu vet ou petshop não está aqui?'
+        ? 'Seu vet, petshop ou hotel não está aqui?'
         : '🤝 Traga quem cuida ${widget.nomePet ?? 'do seu pet'}';
     final texto = widget.compacto
         ? 'Indique em 1 minuto. A gente convida e você ganha as promoções dele no app.'
