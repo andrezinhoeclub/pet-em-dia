@@ -109,7 +109,6 @@ class _PlusTelaState extends State<PlusTela> {
     ('👨‍👩‍👧', 'Família recebe os avisos (cascata)'),
     ('🎁', 'Plus grátis para 1 pessoa da família'),
     ('🥣', 'Estoque de ração com aviso'),
-    ('💬', 'Lembrete também no WhatsApp'),
     ('⏰', 'Lembretes ilimitados'),
     ('🔔', 'Histórico de avisos (não perde nada)'),
     ('📍', 'Promoções de parceiros perto de você'),
