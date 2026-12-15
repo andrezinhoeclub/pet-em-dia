@@ -75,9 +75,8 @@ select cron.schedule('avisos-admin', '*/10 * * * *',
         or exists (select 1 from public.avisos_gerais where enviado_em is null); $c$);
 
 -- 5) Manda agora e mostra quantas pessoas ganharam.
-select count(*) as ganharam_o_presente from ganhadores_presente;
+drop table public.ganhadores_presente;
 select net.http_post(
   url := 'https://zhntqdaffqjxxsugbxpy.supabase.co/functions/v1/avisar-admin',
   headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb);
-
-drop table public.ganhadores_presente;
+select count(*) as ganharam_o_presente from perfis where plano_motivo = 'Presente: 7 dias de Plus';
