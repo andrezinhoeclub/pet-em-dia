@@ -136,7 +136,13 @@ Deno.serve(async () => {
     const nivel = Math.floor(atraso / 30); // 30 min → 1, 60 min → 2...
     if (l.cascata_dia === hoje && l.cascata_nivel >= nivel) continue;
 
-    const { data: pet } = await db.from("pets").select("nome").eq("id", l.pet_id).single();
+    const { data: pet } = await db.from("pets").select("nome, dono_id").eq("id", l.pet_id).single();
+    // Família pausada: se o Plus do dono venceu, não avisa os outros.
+    const { data: donoPlus } = pet ? await db.rpc("eh_plus", { p_user: pet.dono_id }) : { data: false };
+    if (!donoPlus) {
+      await db.from("lembretes").update({ cascata_dia: hoje, cascata_nivel: nivel }).eq("id", l.id);
+      continue;
+    }
     const { data: familia } = await db
       .from("membros_pet").select("user_id, nome, ordem").eq("pet_id", l.pet_id).order("ordem");
     const quem = familia?.[nivel];

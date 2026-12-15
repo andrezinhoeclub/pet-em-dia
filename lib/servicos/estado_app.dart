@@ -10,6 +10,8 @@ class EstadoApp extends ChangeNotifier {
   bool _podeDividir = false;
   String? _divididoCom;
   String? _ganhouDe;
+  String? _origem;
+  DateTime? _ateServidor;
 
   String? get petAtivoId => _petAtivoId;
   bool get plus => _plus;
@@ -23,6 +25,15 @@ class EstadoApp extends ChangeNotifier {
   String? get divididoCom => _divididoCom;
   /// Quem dividiu o Plus comigo.
   String? get ganhouDe => _ganhouDe;
+  /// De onde veio o Plus: teste, cortesia, pago, google_play…
+  String? get origemPlano => _origem;
+  /// Teste grátis de 7 dias ativo: quantos dias faltam (null = não está em teste).
+  int? get diasDeTeste {
+    if (_origem != 'teste' || !_plus || _ateServidor == null) return null;
+    final h = _ateServidor!.difference(DateTime.now());
+    if (h.isNegative) return null;
+    return (h.inHours / 24).ceil().clamp(1, 7);
+  }
 
   void escolherPet(String? id) {
     if (id == _petAtivoId) return;
@@ -47,6 +58,8 @@ extension PlanoServidor on EstadoApp {
     _divididoCom = p['dividido_com'] as String?;
     _ganhouDe = p['ganhou_de'] as String?;
     _plus = p['plus'] == true;
+    _origem = p['origem'] as String?;
+    _ateServidor = p['ate'] is String ? DateTime.tryParse(p['ate'] as String) : null;
     notifyListeners();
   }
 }

@@ -4,6 +4,7 @@ import '../servicos/estado_app.dart';
 import '../servicos/repositorio.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import '../widgets/familia_pausada.dart';
 import 'adicionar_pet_tela.dart';
 
 /// Primeira vez: entrar com o código da família OU cadastrar o próprio pet.
@@ -41,6 +42,7 @@ class _ComecarTelaState extends State<ComecarTela> {
         automaticallyImplyLeading: false,
       ),
       body: ListView(padding: const EdgeInsets.all(18), children: [
+        const AvisoFamiliaPausada(),
         const Text('Como você quer começar?',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Cores.verde)),
         const SizedBox(height: 14),

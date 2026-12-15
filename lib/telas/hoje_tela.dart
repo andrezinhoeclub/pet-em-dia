@@ -136,6 +136,30 @@ class HojeTela extends StatelessWidget {
   }
 
   @override
+  /// Teste grátis do Plus: mostra quantos dias faltam.
+  Widget _cartaoTeste(BuildContext context, int dias) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE8F5E9),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFA5D6A7), width: 2),
+        ),
+        child: Row(children: [
+          const Text('🎁', style: TextStyle(fontSize: 30)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+                dias == 1 ? 'Último dia do seu Plus grátis!' : 'Plus grátis: faltam $dias dias',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF1B5E20))),
+          ),
+          TextButton(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlusTela())),
+            child: const Text('Ver planos', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          ),
+        ]),
+      );
+
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
@@ -193,6 +217,7 @@ class HojeTela extends StatelessWidget {
                 ),
               ]),
               const SizedBox(height: 12),
+              if (estado.diasDeTeste != null) _cartaoTeste(context, estado.diasDeTeste!),
               CartaoIndicar(nomePet: pet.doNome),
               _hojePara(context, itens),
             ]);

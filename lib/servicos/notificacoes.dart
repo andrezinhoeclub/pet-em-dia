@@ -192,6 +192,23 @@ class Notificacoes {
 
   /// Plus de pagamento único: avisa 3 dias antes de vencer, às 10h.
   static Future<void> _avisoVencimentoPlus() async {
+    final fim = repo.fimDoTeste;
+    if (fim != null) {
+      final f = fim.toLocal();
+      final d = f.subtract(const Duration(days: 2));
+      await _agendar(
+        id: _id('plus-teste-2d'),
+        titulo: 'Seu Plus grátis acaba em 2 dias 🎁',
+        corpo: 'Gostou? Escolha um plano para continuar com tudo liberado.',
+        quando: DateTime(d.year, d.month, d.day, 10),
+      );
+      await _agendar(
+        id: _id('plus-teste-fim'),
+        titulo: 'Seu teste do Plus terminou',
+        corpo: 'Seus pets e dados continuam salvos 💚 Toque para ver os planos.',
+        quando: f.add(const Duration(minutes: 5)),
+      );
+    }
     final ate = repo.vencimentoAvulso;
     if (ate == null) return;
     final d = ate.toLocal().subtract(const Duration(days: 3));

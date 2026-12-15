@@ -558,6 +558,25 @@ class Repositorio {
   // PLANO (Plus pago vale também para o 1º familiar)
   // =====================================================================
   /// Situação do plano vinda do servidor; sem internet, a última guardada.
+  /// Teste grátis de 7 dias: quando acaba (guardado no celular).
+  DateTime? get fimDoTeste {
+    final s = _prefs.getString('c:plano');
+    if (s == null) return null;
+    final p = jsonDecode(s) as Map;
+    if (p['origem'] != 'teste' || p['ate'] is! String) return null;
+    return DateTime.tryParse(p['ate'] as String);
+  }
+
+  /// Famílias em que fui convidado e que estão pausadas (o Plus do dono venceu).
+  Future<List<(String pet, String dono)>> familiasPausadas() async {
+    try {
+      final r = await _sb.rpc('familias_pausadas') as List;
+      return [for (final x in r) ((x['pet'] ?? '') as String, (x['dono'] ?? '') as String)];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// Plus de pagamento único: data em que vence (para avisar 3 dias antes).
   DateTime? get vencimentoAvulso {
     final s = _prefs.getString('plus_avulso_ate');
@@ -575,7 +594,11 @@ class Repositorio {
   Future<Map<String, dynamic>?> meuPlano() async {
     try {
       final r = Map<String, dynamic>.from(await _sb.rpc('meu_plano') as Map);
+      final antes = _prefs.getString('c:plano');
       await _prefs.setString('c:plano', jsonEncode(r));
+      final mudou = antes == null ||
+          (jsonDecode(antes) as Map)['ate'] != r['ate'] || (jsonDecode(antes) as Map)['origem'] != r['origem'];
+      if (mudou) unawaited(Notificacoes.sincronizar()); // reprograma o aviso do fim do teste
       return r;
     } catch (_) {
       final salvo = _prefs.getString('c:plano');

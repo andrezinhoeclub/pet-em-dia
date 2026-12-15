@@ -6,6 +6,7 @@ import '../servicos/estado_app.dart';
 import '../servicos/repositorio.dart';
 import '../tema.dart';
 import '../widgets/comuns.dart';
+import '../widgets/familia_pausada.dart';
 import 'adicionar_pet_tela.dart';
 import 'configuracoes_tela.dart';
 import 'editar_pet_tela.dart';
@@ -41,6 +42,7 @@ class MeusPetsTela extends StatelessWidget {
             ),
           ]),
           body: ListView(padding: const EdgeInsets.all(16), children: [
+            const AvisoFamiliaPausada(),
             GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
@@ -157,6 +159,16 @@ class _Familia extends StatelessWidget {
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
           const Text('Se ninguém apertar "Já cuidei" em 30 min, avisamos o próximo da lista.',
               style: TextStyle(fontSize: 15, color: Colors.black54)),
+          if (!estado.plus && fam.length > 1 && pet.donoUid == repo.uid)
+            Container(
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: const Color(0xFFE3F2FD), borderRadius: BorderRadius.circular(14)),
+              child: const Text(
+                  '🧊 Família pausada: seu Plus venceu, então eles não veem o pet nem recebem avisos. '
+                  'Renove o Plus e tudo volta na hora.',
+                  style: TextStyle(fontSize: 15, color: Color(0xFF0D47A1), fontWeight: FontWeight.w700)),
+            ),
           const SizedBox(height: 8),
           for (var i = 0; i < fam.length; i++)
             ListTile(
