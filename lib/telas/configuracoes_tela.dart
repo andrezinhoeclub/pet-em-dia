@@ -13,6 +13,7 @@ import '../tema.dart';
 import '../widgets/comuns.dart';
 import 'indicar_lugar_tela.dart';
 import 'plus_tela.dart';
+import 'veterinarios_tela.dart';
 
 /// Configurações: conta, plano, digital, avisos, código da família, suporte, sair.
 class ConfiguracoesTela extends StatefulWidget {
@@ -188,6 +189,20 @@ class _ConfiguracoesTelaState extends State<ConfiguracoesTela> {
             onTap: estado.plus
                 ? null
                 : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlusTela())),
+          )),
+          _card(ListTile(
+            leading: const Text('👩‍⚕️', style: TextStyle(fontSize: 26)),
+            title: const Text('Meus veterinários', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            subtitle: const Text('Cadastre uma vez e use nas consultas'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VeterinariosTela())),
+          )),
+          _card(ListTile(
+            leading: const Text('⭐', style: TextStyle(fontSize: 26)),
+            title: const Text('Avaliar o Pet em Dia', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            subtitle: const Text('Leva 10 segundos e ajuda muito 🐾'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: repo.abrirAvaliacao,
           )),
           _card(ListTile(
             leading: const Text('🏪', style: TextStyle(fontSize: 26)),

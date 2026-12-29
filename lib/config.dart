@@ -17,8 +17,8 @@ String urlDoQr(String qrId) => '$urlBaseQr?p=$qrId';
 const whatsappPetEmDia = '5541995906901';
 
 /// Preços (só para mostrar na tela; quem cobra é a loja do Google/Apple).
-const precoPlusMensal = 'R\$ 14,90/mês';
-const precoPlusAnual = 'R\$ 129/ano';
+const precoPlusMensal = 'R\$ 9,90/mês';
+const precoPlusAnual = 'R\$ 59,90/ano';
 const precoPlaquinha = 'R\$ 49,90';
 
 /// Versão mostrada em Configurações (igual ao pubspec.yaml).

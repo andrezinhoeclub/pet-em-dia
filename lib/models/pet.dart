@@ -32,6 +32,11 @@ class Pet {
   final String status; // 'ativo' | 'faleceu' | 'doado'
   final List<String> carteirinhaFotos; // fotos da carteirinha de papel
   final List<String> carteirinhaLinks; // carteirinha online (site da clínica)
+  final bool idadeAproximada; // não sabe a data exata
+  final String? porte; // mini | pequeno | medio | grande | gigante
+  final String? microchip; // tem | nao | nao_sei
+  final String? microchipNum;
+  final String saude; // saudavel | tratamento
 
   // ---- Português certinho: "o Thor" / "a Mel" (usa o sexo cadastrado) ----
   bool get femea => sexo == 'femea';
@@ -60,7 +65,15 @@ class Pet {
     this.status = 'ativo',
     this.carteirinhaFotos = const [],
     this.carteirinhaLinks = const [],
+    this.idadeAproximada = false,
+    this.porte,
+    this.microchip,
+    this.microchipNum,
+    this.saude = 'saudavel',
   });
+
+  static const portes = {'mini': 'Mini', 'pequeno': 'Pequeno', 'medio': 'Médio', 'grande': 'Grande', 'gigante': 'Gigante'};
+  bool get emTratamento => saude == 'tratamento';
 
   bool get ehCachorro => especie == Especie.cachorro;
   bool get ativo => status == 'ativo';
@@ -117,6 +130,11 @@ class Pet {
       status: m['status'] ?? 'ativo',
       carteirinhaFotos: List<String>.from(m['carteirinha_fotos'] ?? const []),
       carteirinhaLinks: List<String>.from(m['carteirinha_links'] ?? const []),
+      idadeAproximada: m['idade_aproximada'] ?? false,
+      porte: m['porte'],
+      microchip: m['microchip'],
+      microchipNum: m['microchip_num'],
+      saude: m['saude'] ?? 'saudavel',
     );
   }
 }

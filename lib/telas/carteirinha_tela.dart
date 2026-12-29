@@ -520,9 +520,50 @@ class _CarteirinhaTelaState extends State<CarteirinhaTela> {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const PlusTela()));
       return;
     }
+    // Opções do PDF: o que vai junto.
+    var comFoto = true, comDetalhes = true, comContato = false, comSaude = false;
+    final tel = TextEditingController(text: repo.telefoneTutor);
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(ctx).viewInsets.bottom + 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('📄 O que vai no PDF?',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Cores.verde)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: comFoto, onChanged: (b) => setS(() => comFoto = b),
+                title: const Text('Foto do pet', style: TextStyle(fontSize: 17))),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: comDetalhes,
+                onChanged: (b) => setS(() => comDetalhes = b),
+                title: const Text('Microchip, porte e saúde', style: TextStyle(fontSize: 17))),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: comSaude, onChanged: (b) => setS(() => comSaude = b),
+                title: const Text('Consultas, exames e receitas', style: TextStyle(fontSize: 17)),
+                subtitle: const Text('Bom para levar ao veterinário')),
+            SwitchListTile(contentPadding: EdgeInsets.zero, value: comContato,
+                onChanged: (b) => setS(() => comContato = b),
+                title: const Text('Contato do tutor', style: TextStyle(fontSize: 17)),
+                subtitle: const Text('Bom para hotel e creche')),
+            if (comContato)
+              TextField(controller: tel, keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Seu telefone')),
+            const SizedBox(height: 12),
+            BotaoGrande('Gerar e enviar', aoApertar: () => Navigator.pop(ctx, true)),
+          ]),
+        ),
+      ),
+    );
+    if (ok != true) return;
+    if (comContato) repo.guardarTelefoneTutor(tel.text.trim());
     setState(() => _gerandoPdf = true);
     try {
-      await PdfServico.enviarCarteirinha(pet, vacinas, locais: _locais);
+      final registros = comSaude ? await repo.registrosSaude(pet.id).first : const <Map<String, dynamic>>[];
+      await PdfServico.enviarCarteirinha(pet, vacinas,
+          locais: _locais,
+          comFoto: comFoto,
+          comDetalhes: comDetalhes,
+          contato: comContato ? [estado.nomeUsuario, tel.text.trim()].where((e) => e.isNotEmpty).join(' · ') : null,
+          registros: registros);
     } finally {
       if (mounted) setState(() => _gerandoPdf = false);
     }

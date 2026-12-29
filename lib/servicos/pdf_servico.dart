@@ -20,10 +20,19 @@ final _fmt = DateFormat('dd/MM/yyyy');
 class PdfServico {
   /// Carteirinha bonita para mandar pro hotel ou vet.
   static Future<Uint8List> carteirinha(Pet pet, List<Vacina> vacinas,
-      {List<File> locais = const []}) async {
+      {List<File> locais = const [],
+      bool comFoto = true,
+      bool comDetalhes = true,
+      String? contato,
+      List<Map<String, dynamic>> registros = const []}) async {
     final doc = pw.Document();
     pw.ImageProvider? foto;
-    if (pet.fotoUrl != null) {
+    final detalhes = [
+      if (pet.porte != null) 'Porte ${Pet.portes[pet.porte] ?? pet.porte}',
+      if (pet.microchip == 'tem') 'Microchip${pet.microchipNum != null ? ' nº ${pet.microchipNum}' : ''}',
+      if (pet.emTratamento) 'Em tratamento médico',
+    ];
+    if (comFoto && pet.fotoUrl != null) {
       try {
         foto = await networkImage(pet.fotoUrl!);
       } catch (_) {}
@@ -57,8 +66,12 @@ class PdfServico {
                     '${pet.pesoKg.toStringAsFixed(1).replaceAll('.', ',')} kg · '
                     '${pet.sexo == 'femea' ? 'Fêmea' : 'Macho'}${pet.castrado ? ' castrado(a)' : ''}',
                     style: const pw.TextStyle(color: PdfColors.white, fontSize: 11)),
-                pw.Text('Nascimento: ${_fmt.format(pet.nascimento)}',
+                pw.Text(pet.idadeAproximada ? 'Idade aproximada' : 'Nascimento: ${_fmt.format(pet.nascimento)}',
                     style: const pw.TextStyle(color: PdfColors.white, fontSize: 11)),
+                if (comDetalhes && detalhes.isNotEmpty)
+                  pw.Text(detalhes.join(' · '), style: const pw.TextStyle(color: PdfColors.white, fontSize: 11)),
+                if (contato != null && contato.trim().isNotEmpty)
+                  pw.Text('Tutor: $contato', style: const pw.TextStyle(color: PdfColors.white, fontSize: 11)),
               ]),
             ),
           ]),
@@ -71,6 +84,19 @@ class PdfServico {
         _titulo('Próximas vacinas'),
         _tabela(['Vacina', 'Dose', 'Previsão'],
             [for (final v in proximas) [v.nome, v.dose, _fmt.format(v.dataPrevista!)]]),
+        if (registros.isNotEmpty) ...[
+          pw.SizedBox(height: 14),
+          _titulo('Consultas, exames e receitas'),
+          _tabela(['Data', 'Tipo', 'Descrição', 'Veterinário'], [
+            for (final r in registros)
+              [
+                r['data'] == null ? '' : _fmt.format(DateTime.parse('${r['data']}')),
+                const {'consulta': 'Consulta', 'exame': 'Exame', 'receita': 'Receita', 'documento': 'Documento'}[r['tipo']] ?? '',
+                [r['titulo'], if ((r['notas'] ?? '').toString().isNotEmpty) r['notas']].join(' — '),
+                [if (r['vet_nome'] != null) r['vet_nome'], if (r['vet_crmv'] != null) 'CRMV ${r['vet_crmv']}'].join(' · '),
+              ]
+          ]),
+        ],
         if (pet.carteirinhaLinks.isNotEmpty) ...[
           pw.SizedBox(height: 14),
           _titulo('Carteirinha online'),
@@ -139,8 +165,13 @@ class PdfServico {
 
   /// Abre o menu de compartilhar já com o PDF (o tutor escolhe WhatsApp).
   static Future<void> enviarCarteirinha(Pet pet, List<Vacina> vacinas,
-      {List<File> locais = const []}) async {
-    final bytes = await carteirinha(pet, vacinas, locais: locais);
+      {List<File> locais = const [],
+      bool comFoto = true,
+      bool comDetalhes = true,
+      String? contato,
+      List<Map<String, dynamic>> registros = const []}) async {
+    final bytes = await carteirinha(pet, vacinas,
+        locais: locais, comFoto: comFoto, comDetalhes: comDetalhes, contato: contato, registros: registros);
     await Share.shareXFiles(
       [XFile.fromData(bytes, mimeType: 'application/pdf', name: 'Carteirinha ${pet.nome}.pdf')],
       text: 'Carteirinha de vacinação ${pet.doNome} (Pet em Dia)',

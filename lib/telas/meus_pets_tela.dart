@@ -14,6 +14,7 @@ import 'estoque_tela.dart';
 import 'memorias_tela.dart';
 import 'peso_tela.dart';
 import 'qr_perdido_tela.dart';
+import 'saude_tela.dart';
 import 'sintomas_tela.dart';
 import 'plus_tela.dart';
 
@@ -286,6 +287,7 @@ class _CuidadosDoPet extends StatelessWidget {
     final itens = <(String, String, String, bool, Widget Function())>[
       ('⚖️', 'Peso', pet.pesoKg > 0 ? '${pet.pesoKg.toStringAsFixed(1).replaceAll('.', ',')} kg' : '', true,
           () => PesoTela(pet: pet)),
+      ('🩺', 'Consultas, exames e documentos', '', true, () => SaudeTela(pet: pet)),
       ('🤒', 'Diário de saúde', '', true, () => SintomasTela(pet: pet)),
       ('📦', 'Estoque e gastos', '', true, () => EstoqueTela(pet: pet)),
       ('📅', 'Memórias e viagem', '', true, () => MemoriasTela(pet: pet)),

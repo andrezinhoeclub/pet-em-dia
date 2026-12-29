@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 import '../logica/calendario_vacinas.dart';
@@ -480,6 +481,66 @@ class Repositorio {
   /// Tira alguém da família do pet (dono remove; convidado sai sozinho).
   Future<void> removerFamiliar(String petId, String userId) => _gravar(
       'membros_pet', 'delete', <String, dynamic>{}, onde: {'pet_id': petId, 'user_id': userId}, soOnline: true);
+
+  // =====================================================================
+  // SAÚDE (consultas, exames, receitas, documentos) e MEUS VETERINÁRIOS
+  // =====================================================================
+  Stream<List<Map<String, dynamic>>> registrosSaude(String petId) =>
+      _observar('registros_saude', campo: 'pet_id', valor: petId).map((l) =>
+          [...l]..sort((a, b) => '${b['data']}${b['criado_em']}'.compareTo('${a['data']}${a['criado_em']}')));
+
+  Future<void> salvarRegistroSaude(Map<String, dynamic> r) async {
+    if (r['id'] == null) {
+      await _gravar('registros_saude', 'insert', {...r, 'id': _uuid.v4()}, soOnline: true);
+    } else {
+      final id = r['id'];
+      await _gravar('registros_saude', 'update', {...r}..remove('id'), onde: {'id': id}, soOnline: true);
+    }
+  }
+
+  Future<void> apagarRegistroSaude(String id) =>
+      _gravar('registros_saude', 'delete', <String, dynamic>{}, onde: {'id': id}, soOnline: true);
+
+  /// Foto do exame, receita ou documento (fica na pasta do pet).
+  Future<String> subirArquivoSaude(String petId, File foto) async {
+    final caminho = '$petId/saude-${_uuid.v4()}.jpg';
+    await _sb.storage.from('pets').upload(caminho, foto,
+        fileOptions: const FileOptions(contentType: 'image/jpeg'));
+    return _sb.storage.from('pets').getPublicUrl(caminho);
+  }
+
+  Stream<List<Map<String, dynamic>>> veterinarios() => _observar('veterinarios').map((l) {
+        int fav(Map m) => m['favorito'] == true ? 0 : 1;
+        return [...l]..sort((x, y) => fav(x) != fav(y)
+            ? fav(x) - fav(y)
+            : '${x['nome']}'.toLowerCase().compareTo('${y['nome']}'.toLowerCase()));
+      });
+
+  Future<void> salvarVeterinario(Map<String, dynamic> v) async {
+    if (v['id'] == null) {
+      await _gravar('veterinarios', 'insert', {...v, 'id': _uuid.v4()}, soOnline: true);
+    } else {
+      final id = v['id'];
+      await _gravar('veterinarios', 'update', {...v}..remove('id'), onde: {'id': id}, soOnline: true);
+    }
+  }
+
+  Future<void> apagarVeterinario(String id) =>
+      _gravar('veterinarios', 'delete', <String, dynamic>{}, onde: {'id': id}, soOnline: true);
+
+  /// Telefone do tutor guardado no celular (vai no PDF quando ele quiser).
+  String get telefoneTutor => _prefs.getString('telefone_tutor') ?? '';
+  Future<void> guardarTelefoneTutor(String t) => _prefs.setString('telefone_tutor', t);
+
+  /// Abre a página do app na Play Store para avaliar.
+  Future<void> abrirAvaliacao() async {
+    final abriu = await launchUrl(Uri.parse('market://details?id=br.com.petemdia.pet_em_dia'),
+        mode: LaunchMode.externalApplication).catchError((_) => false);
+    if (!abriu) {
+      await launchUrl(Uri.parse('https://play.google.com/store/apps/details?id=br.com.petemdia.pet_em_dia'),
+          mode: LaunchMode.externalApplication);
+    }
+  }
 
   // =====================================================================
   // PARCEIROS E CUPONS

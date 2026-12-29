@@ -32,6 +32,13 @@ class _EditarPetTelaState extends State<EditarPetTela> {
   late DateTime _nascimento = widget.pet.nascimento;
   late String _sexo = widget.pet.sexo;
   late bool _castrado = widget.pet.castrado;
+  late bool _aprox = widget.pet.idadeAproximada;
+  late final _anos = TextEditingController(text: '${widget.pet.idadeMeses ~/ 12}');
+  late final _meses = TextEditingController(text: '${widget.pet.idadeMeses % 12}');
+  late String? _porte = widget.pet.porte;
+  late String _chip = widget.pet.microchip ?? 'nao_sei';
+  late final _chipNum = TextEditingController(text: widget.pet.microchipNum ?? '');
+  late String _saude = widget.pet.saude;
   File? _fotoNova;
   bool _salvando = false;
 
@@ -77,15 +84,27 @@ class _EditarPetTelaState extends State<EditarPetTela> {
     if (peso == null || peso <= 0 || peso > 120) {
       return avisar(context, 'Escreva o peso em kg. Ex: 12 ou 4,5', erro: true);
     }
+    var nasc = _nascimento;
+    if (_aprox) {
+      final a = int.tryParse(_anos.text.trim()) ?? 0, m = int.tryParse(_meses.text.trim()) ?? 0;
+      if (a == 0 && m == 0) return avisar(context, 'Escreva a idade aproximada (anos e/ou meses).', erro: true);
+      final h = DateTime.now();
+      nasc = DateTime(h.year, h.month - (a * 12 + m), 15);
+    }
     setState(() => _salvando = true);
     try {
       await repo.atualizarPet(pet.id, {
         'nome': _nome.text.trim(),
         'raca': _raca,
-        'nascimento': gravarData(_nascimento),
+        'nascimento': gravarData(nasc),
         'peso_kg': peso,
         'sexo': _sexo,
         'castrado': _castrado,
+        'idade_aproximada': _aprox,
+        'porte': _porte,
+        'microchip': _chip,
+        'microchip_num': _chip == 'tem' && _chipNum.text.trim().isNotEmpty ? _chipNum.text.trim() : null,
+        'saude': _saude,
       });
       Notificacoes.sincronizar();
       if (mounted) {
@@ -232,7 +251,16 @@ class _EditarPetTelaState extends State<EditarPetTela> {
             Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _rotulo('Nascimento'),
+                  _rotulo(_aprox ? 'Idade aprox.' : 'Nascimento'),
+                  if (_aprox)
+                    Row(children: [
+                      Expanded(child: TextField(controller: _anos, enabled: plus, keyboardType: TextInputType.number,
+                          style: const TextStyle(fontSize: 19), decoration: const InputDecoration(suffixText: 'anos'))),
+                      const SizedBox(width: 6),
+                      Expanded(child: TextField(controller: _meses, enabled: plus, keyboardType: TextInputType.number,
+                          style: const TextStyle(fontSize: 19), decoration: const InputDecoration(suffixText: 'm'))),
+                    ])
+                  else
                   InkWell(
                     onTap: !plus
                         ? null
@@ -272,6 +300,26 @@ class _EditarPetTelaState extends State<EditarPetTela> {
             _rotulo('Castrado?'),
             _escolha<bool>({true: 'Sim', false: 'Não'}, _castrado,
                 plus ? (v) => setState(() => _castrado = v) : null),
+            const SizedBox(height: 8),
+            const Divider(height: 30),
+            const Text('Mais detalhes', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Cores.verde)),
+            _rotulo('Sabe a data de nascimento?'),
+            _escolha<bool>({false: 'Sei a data', true: 'Idade aproximada'}, _aprox,
+                plus ? (v) => setState(() => _aprox = v) : null),
+            _rotulo('Porte'),
+            _chips(Pet.portes, _porte, plus ? (v) => setState(() => _porte = _porte == v ? null : v) : null),
+            _rotulo('Microchip'),
+            _escolha<String>({'tem': 'Tem', 'nao': 'Não tem', 'nao_sei': 'Não sei'}, _chip,
+                plus ? (v) => setState(() => _chip = v) : null),
+            if (_chip == 'tem') ...[
+              const SizedBox(height: 8),
+              TextField(controller: _chipNum, enabled: plus, keyboardType: TextInputType.number,
+                  style: const TextStyle(fontSize: 19),
+                  decoration: const InputDecoration(hintText: 'Nº do microchip (opcional)')),
+            ],
+            _rotulo('Como está a saúde?'),
+            _escolha<String>({'saudavel': '😊 Saudável', 'tratamento': '💊 Em tratamento'}, _saude,
+                plus ? (v) => setState(() => _saude = v) : null),
           ])),
           const SizedBox(height: 18),
           if (!plus) ...[
@@ -337,6 +385,28 @@ class _EditarPetTelaState extends State<EditarPetTela> {
         padding: const EdgeInsets.only(top: 14, bottom: 6),
         child: Text(plus ? t : '$t 🔒',
             style: const TextStyle(fontSize: 16, color: Colors.black54, fontWeight: FontWeight.w700)),
+      );
+
+  Widget _chips(Map<String, String> opcoes, String? atual, void Function(String)? mudar) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final e in opcoes.entries)
+            GestureDetector(
+              onTap: mudar == null ? null : () => mudar(e.key),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: e.key == atual ? const Color(0xFFFFF3E6) : Cores.branco,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: e.key == atual ? Cores.laranja : Colors.black12, width: 2),
+                ),
+                child: Text(e.value,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800,
+                        color: e.key == atual ? const Color(0xFFB55400) : Colors.black87)),
+              ),
+            ),
+        ],
       );
 
   Widget _escolha<T>(Map<T, String> opcoes, T atual, void Function(T)? mudar) => Row(
