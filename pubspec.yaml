@@ -43,6 +43,7 @@ dependencies:
   url_launcher: ^6.3.0
   in_app_purchase: ^3.2.3
   in_app_purchase_android: any
+  in_app_update: ^4.2.3
 
   # Visual e utilidades
   google_fonts: ^8.2.1

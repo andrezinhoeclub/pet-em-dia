@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/pet.dart';
+import '../servicos/atualizacao.dart';
 import '../servicos/compras.dart';
 import '../servicos/estado_app.dart';
 import '../servicos/notificacoes.dart';
@@ -40,6 +41,7 @@ class _RaizState extends State<Raiz> with WidgetsBindingObserver {
     Notificacoes.contarNaoLidos();
     Compras.iniciar();
     Compras.restaurar();
+    Future.delayed(const Duration(seconds: 4), Atualizacao.verificar);
     Notificacoes.temPermissao().then((ok) {
       if (!mounted) return;
       setState(() => _temPermissao = ok);
