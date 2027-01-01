@@ -1,7 +1,7 @@
 name: pet_em_dia
 description: "Pet em Dia - Seu pet em dia, sem papel, sem stress."
 publish_to: 'none'
-version: 1.0.8+9
+version: 1.0.9+10
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -77,3 +77,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/marca/logo_arredondado_512.png
+    - assets/marca/capa_pets.png
